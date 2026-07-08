@@ -8,16 +8,24 @@ import * as Option from 'effect/Option';
 import { Capability } from '@dxos/app-framework';
 import { AppCapabilities, AppNodeMatcher, Paths } from '@dxos/app-toolkit';
 import { Operation } from '@dxos/compute';
-import { Filter, Obj, Query, Relation } from '@dxos/echo';
-import { GraphBuilder, Node } from '@dxos/plugin-graph';
+import { Entity, Filter, Obj, Query, Relation } from '@dxos/echo';
+import { GraphBuilder, Node, NodeMatcher } from '@dxos/plugin-graph';
 import { Kanban } from '@dxos/plugin-kanban';
 import { RoutineOperation } from '@dxos/plugin-routine';
+import { isSpace } from '@dxos/react-client/echo';
 import { Task } from '@dxos/types';
 
 import { meta } from '#meta';
 import { Capture, DerivedFrom } from '#types';
 
-import { INBOX_NODE_DATA, INBOX_NODE_TYPE, PIPELINE_NODE_TYPE, SENSEMAKING_PIPELINE } from '../constants';
+import {
+  CAPTURE_NODE_TYPE,
+  INBOX_NODE_DATA,
+  INBOX_NODE_TYPE,
+  PIPELINE_NODE_TYPE,
+  SENSEMAKING_PIPELINE,
+} from '../constants';
+import { getCapturePath } from '../paths';
 
 export default Capability.makeModule(
   Effect.fnUntraced(function* () {
@@ -71,6 +79,42 @@ export default Capability.makeModule(
       },
     });
 
+    // One plank-navigable node per live (untriaged) capture, nested under the Inbox node so a
+    // capture can be opened on its own (e.g. beside a seeded triage companion) without leaving the
+    // Inbox reachable via the nav tree. The node's own `id` is the capture's full qualified path (not
+    // a bare ECHO id) so `LayoutOperation.Open` can resolve it directly as a graph-registry lookup.
+    const captures = yield* GraphBuilder.createExtension({
+      id: 'sensemakingCaptures',
+      match: NodeMatcher.whenNodeType(INBOX_NODE_TYPE),
+      connector: (node, get) => {
+        const space = isSpace(node.properties.space) ? node.properties.space : undefined;
+        if (!space) {
+          return Effect.succeed([]);
+        }
+        const allCaptures = get(space.db.query(Filter.type(Capture.Capture)).atom);
+        const liveCaptures = allCaptures.filter((capture) => !capture.triagedAt);
+        return Effect.succeed(
+          liveCaptures.map((capture) => {
+            const referent = capture.referent?.target ?? capture.source.target;
+            const label = (referent ? Entity.getLabel(referent) : undefined) ?? [
+              'uncategorized.label',
+              { ns: meta.profile.key },
+            ];
+            return Node.make({
+              id: getCapturePath(space.db.spaceId, capture.id),
+              type: CAPTURE_NODE_TYPE,
+              data: capture,
+              properties: {
+                label,
+                icon: 'ph--flag--regular',
+                space,
+              },
+            });
+          }),
+        );
+      },
+    });
+
     // Only surfaces the action for tasks that trace back to a Capture via a `DerivedFrom` edge.
     const workWithAi = yield* GraphBuilder.createExtension({
       id: 'sensemakingWorkWithAi',
@@ -111,6 +155,6 @@ export default Capability.makeModule(
       },
     });
 
-    return Capability.contributes(AppCapabilities.AppGraphBuilder, [extension, pipeline, workWithAi]);
+    return Capability.contributes(AppCapabilities.AppGraphBuilder, [extension, pipeline, captures, workWithAi]);
   }),
 );

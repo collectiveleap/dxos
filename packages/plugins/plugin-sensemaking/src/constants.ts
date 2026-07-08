@@ -15,3 +15,6 @@ export const SENSEMAKING_PIPELINE = `${meta.profile.key}.pipeline`;
 
 /** App-graph node `type` for the space's Pipeline board nav entry. */
 export const PIPELINE_NODE_TYPE = `${meta.profile.key}.pipeline-view`;
+
+/** App-graph node `type` for a single Capture's plank nav entry (child of the Inbox node). */
+export const CAPTURE_NODE_TYPE = `${meta.profile.key}.capture-view`;
