@@ -55,3 +55,35 @@ export const Connect = Operation.make({
   }),
   output: Schema.Struct({}),
 }).pipe(Operation.visible);
+
+/**
+ * Dismiss a {@link Capture.Capture} from the Inbox by stamping `triagedAt`.
+ */
+export const DismissCapture = Operation.make({
+  meta: {
+    key: makeKey('dismissCapture'),
+    name: 'Dismiss Capture',
+    description: 'Dismiss a flagged capture from the Inbox.',
+    icon: 'ph--check--regular',
+  },
+  input: Schema.Struct({
+    capture: Ref.Ref(Capture.Capture),
+  }),
+  output: Schema.Struct({}),
+}).pipe(Operation.visible);
+
+/**
+ * Restore a dismissed {@link Capture.Capture} back to the Inbox by clearing `triagedAt`.
+ */
+export const RestoreCapture = Operation.make({
+  meta: {
+    key: makeKey('restoreCapture'),
+    name: 'Restore Capture',
+    description: 'Restore a dismissed capture to the Inbox.',
+    icon: 'ph--arrow-counter-clockwise--regular',
+  },
+  input: Schema.Struct({
+    capture: Ref.Ref(Capture.Capture),
+  }),
+  output: Schema.Struct({}),
+}).pipe(Operation.visible);

@@ -10,7 +10,7 @@ import { Database, Obj, Ref } from '@dxos/echo';
 import { DatabaseNotFoundError } from '../errors';
 import { SensemakingOperation } from '../types';
 import { appendToPipeline } from './pipeline';
-import { connect, createResult } from './triage';
+import { connect, createResult, dismiss, restore } from './triage';
 
 export * from './cluster';
 export * from './pipeline';
@@ -51,8 +51,41 @@ const ConnectHandler = SensemakingOperation.Connect.pipe(
   ),
 );
 
+const DismissCaptureHandler = SensemakingOperation.DismissCapture.pipe(
+  Operation.withHandler(
+    Effect.fnUntraced(function* (input) {
+      const capture = yield* Database.load(input.capture);
+      const db = Obj.getDatabase(capture);
+      if (!db) {
+        return yield* Effect.fail(new DatabaseNotFoundError());
+      }
+      dismiss(db, capture, new Date().toISOString());
+      return {};
+    }),
+  ),
+);
+
+const RestoreCaptureHandler = SensemakingOperation.RestoreCapture.pipe(
+  Operation.withHandler(
+    Effect.fnUntraced(function* (input) {
+      const capture = yield* Database.load(input.capture);
+      const db = Obj.getDatabase(capture);
+      if (!db) {
+        return yield* Effect.fail(new DatabaseNotFoundError());
+      }
+      restore(db, capture);
+      return {};
+    }),
+  ),
+);
+
 /**
  * Lazily-loaded handler set contributed to `Capabilities.OperationHandler` (see
  * `capabilities/operation-handler.ts`).
  */
-export const SensemakingOperationHandlerSet = OperationHandlerSet.make(CreateResultHandler, ConnectHandler);
+export const SensemakingOperationHandlerSet = OperationHandlerSet.make(
+  CreateResultHandler,
+  ConnectHandler,
+  DismissCaptureHandler,
+  RestoreCaptureHandler,
+);

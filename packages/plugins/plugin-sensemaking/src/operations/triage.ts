@@ -35,3 +35,22 @@ export const connect = (
   const relation = db.add(ConnectedTo.make({ [Relation.Source]: capture, [Relation.Target]: target }));
   return { relation };
 };
+
+/**
+ * Dismiss a {@link Capture.Capture} from the Inbox by stamping `triagedAt`. Results already derived
+ * from the capture (via `createResult`) are untouched — dismissal only affects Inbox visibility.
+ */
+export const dismiss = (_db: Database.Database, capture: Capture.Capture, at: string): void => {
+  Obj.update(capture, (capture) => {
+    capture.triagedAt = at;
+  });
+};
+
+/**
+ * Restore a dismissed {@link Capture.Capture} to the Inbox by clearing `triagedAt`.
+ */
+export const restore = (_db: Database.Database, capture: Capture.Capture): void => {
+  Obj.update(capture, (capture) => {
+    capture.triagedAt = undefined;
+  });
+};

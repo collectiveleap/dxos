@@ -10,7 +10,7 @@ import { Task } from '@dxos/types';
 import { TestLayer } from '../test/test-layer';
 import { Capture } from '../types';
 
-import { connect, createResult } from './triage';
+import { connect, createResult, dismiss, restore } from './triage';
 
 describe('triage operations', () => {
   test('createResult mints a to-do Task and traces it to the capture with kind', async ({ expect }) => {
@@ -42,6 +42,24 @@ describe('triage operations', () => {
 
       expect(Relation.getSource(relation)).to.eq(capture);
       expect(Relation.getTarget(relation)).to.eq(target);
+    } finally {
+      await close();
+    }
+  });
+
+  test('dismiss sets triagedAt; restore clears it; results are untouched', async ({ expect }) => {
+    const { db, close } = await TestLayer();
+    try {
+      const source = db.add(Task.make({ title: 's', status: 'todo' }));
+      const capture = db.add(Capture.make({ source: Ref.make(source), flaggedAt: '2026-07-07T00:00:00Z' }));
+      const { task } = createResult(db, capture, 'todo', 'Do it');
+
+      dismiss(db, capture, '2026-07-07T02:00:00Z');
+      expect(capture.triagedAt).toEqual('2026-07-07T02:00:00Z');
+      expect(task.status).toEqual('todo'); // Result survives dismissal.
+
+      restore(db, capture);
+      expect(capture.triagedAt).toBeUndefined();
     } finally {
       await close();
     }
