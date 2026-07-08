@@ -3,15 +3,19 @@
 //
 
 import * as Effect from 'effect/Effect';
+import * as Option from 'effect/Option';
 
 import { Capability } from '@dxos/app-framework';
 import { AppCapabilities, AppNodeMatcher, Paths } from '@dxos/app-toolkit';
-import { Filter } from '@dxos/echo';
+import { Operation } from '@dxos/compute';
+import { Filter, Obj, Query, Relation } from '@dxos/echo';
 import { GraphBuilder, Node } from '@dxos/plugin-graph';
 import { Kanban } from '@dxos/plugin-kanban';
+import { RoutineOperation } from '@dxos/plugin-routine';
+import { Task } from '@dxos/types';
 
 import { meta } from '#meta';
-import { Capture } from '#types';
+import { Capture, DerivedFrom } from '#types';
 
 import { INBOX_NODE_DATA, INBOX_NODE_TYPE, PIPELINE_NODE_TYPE, SENSEMAKING_PIPELINE } from '../constants';
 
@@ -67,6 +71,46 @@ export default Capability.makeModule(
       },
     });
 
-    return Capability.contributes(AppCapabilities.AppGraphBuilder, [extension, pipeline]);
+    // Only surfaces the action for tasks that trace back to a Capture via a `DerivedFrom` edge.
+    const workWithAi = yield* GraphBuilder.createExtension({
+      id: 'sensemakingWorkWithAi',
+      match: (node) => (Obj.instanceOf(Task.Task, node.data) ? Option.some(node.data) : Option.none()),
+      actions: (task, get) => {
+        const db = Obj.getDatabase(task);
+        if (!db) {
+          return Effect.succeed([]);
+        }
+        const relations = get(db.query(Query.select(Filter.id(task.id)).sourceOf(DerivedFrom.DerivedFrom)).atom);
+        const relation = relations[0];
+        if (!relation) {
+          return Effect.succeed([]); // not a capture-derived task
+        }
+        const capture = Relation.getTarget(relation);
+        const referent = capture.referent?.target;
+        return Effect.succeed([
+          {
+            id: 'sensemakingWorkWithAi',
+            data: () =>
+              Operation.invoke(
+                RoutineOperation.RunPromptInNewChat,
+                {
+                  db,
+                  objects: referent ? [task, capture, referent] : [task, capture],
+                  instructions:
+                    'Help me work this task. Its source capture and the thing it refers to are in context — use them. Ask what I want (draft, answer, outline) if unclear.',
+                },
+                { spaceId: db.spaceId },
+              ),
+            properties: {
+              label: ['pipeline.work-with-ai.label', { ns: meta.profile.key }],
+              icon: 'ph--sparkle--regular',
+              disposition: 'list-item',
+            },
+          },
+        ]);
+      },
+    });
+
+    return Capability.contributes(AppCapabilities.AppGraphBuilder, [extension, pipeline, workWithAi]);
   }),
 );

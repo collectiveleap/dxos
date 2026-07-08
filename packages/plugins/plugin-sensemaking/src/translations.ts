@@ -40,6 +40,7 @@ export const translations = [
         'inbox.ai-triage.label': '✦ AI triage',
         'inbox.show-dismissed.label': 'Show dismissed',
         'pipeline.label': 'Pipeline',
+        'pipeline.work-with-ai.label': '✦ Work with AI',
       },
     },
   },
