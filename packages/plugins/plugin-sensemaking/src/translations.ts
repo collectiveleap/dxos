@@ -38,6 +38,7 @@ export const translations = [
         'inbox.dismiss.label': 'Dismiss',
         'inbox.restore.label': 'Restore',
         'inbox.show-dismissed.label': 'Show dismissed',
+        'pipeline.label': 'Pipeline',
       },
     },
   },

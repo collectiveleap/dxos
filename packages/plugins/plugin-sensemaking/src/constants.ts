@@ -12,3 +12,6 @@ export const INBOX_NODE_DATA = `${meta.profile.key}.inbox-view` as const;
 
 /** Foreign key source for the space's single sensemaking Pipeline board. */
 export const SENSEMAKING_PIPELINE = `${meta.profile.key}.pipeline`;
+
+/** App-graph node `type` for the space's Pipeline board nav entry. */
+export const PIPELINE_NODE_TYPE = `${meta.profile.key}.pipeline-view`;
