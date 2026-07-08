@@ -20,6 +20,10 @@ describe('pipeline', () => {
       expect(board1.id).toEqual(board2.id); // Deduped by foreign key.
       expect(Kanban.isKanbanItems(board1)).toBe(true);
       expect(board1.spec.kind === 'items' && board1.spec.pivotField).toEqual('status');
+      // The items-variant board renders columns from `arrangement.columns` keys, so the board must
+      // seed the three `Task.status` options up front or it displays no columns.
+      expect(board1.arrangement.order).toEqual(['todo', 'in-progress', 'done']); // Column display order.
+      expect(Object.keys(board1.arrangement.columns).sort()).toEqual(['done', 'in-progress', 'todo']);
 
       const task = db.add(Task.make({ title: 'Draft', status: 'todo' }));
       await appendToPipeline(db, task);

@@ -10,6 +10,11 @@ import { SENSEMAKING_PIPELINE } from '../constants';
 
 const fk = { source: SENSEMAKING_PIPELINE, id: 'default' };
 
+// `Task.status` single-select option ids. Seeded as the items-variant board's columns because that
+// projection derives columns from `arrangement.columns` keys (not from the Task schema), so an empty
+// arrangement renders no columns.
+const STATUS_COLUMNS = ['todo', 'in-progress', 'done'] as const;
+
 /**
  * Returns the space's single sensemaking Pipeline board (an items-variant Kanban pivoted on
  * `status`), creating it on first use. Deduped by the {@link SENSEMAKING_PIPELINE} foreign key so
@@ -25,7 +30,10 @@ export const findOrCreatePipeline = async (db: Database.Database): Promise<Kanba
     Obj.make(Kanban.Kanban, {
       [Obj.Meta]: { keys: [fk] },
       name: 'Pipeline',
-      arrangement: { order: [], columns: {} },
+      arrangement: {
+        order: [...STATUS_COLUMNS],
+        columns: Object.fromEntries(STATUS_COLUMNS.map((id) => [id, { ids: [] }])),
+      },
       spec: { kind: 'items', pivotField: 'status', items: [] },
     }),
   );
