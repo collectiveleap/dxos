@@ -6,20 +6,23 @@ version: 0.1.0
 
 Sensemaking is the horizontal **Workbench** layer over Composer. Captures — items Steve flagged from
 any source (fed today by `plugin-readwise`'s Readwise highlights) — land in the **Inbox**, grouped by
-the document they came from (the cluster), where Steve manually triages each into **Tasks** (to-dos,
-questions) or **connects** it to a project. Every Task stays traceable back to the capture it came
-from, and lands on the **Pipeline** — a space-wide kanban board — to be worked to completion. A
-capture can be **dismissed** once processed, freeing the Inbox without touching the Tasks it produced.
+the document they came from (the cluster), where Steve triages each into **Tasks** (to-dos, questions)
+or **connects** it to a project, manually or by conversing with an AI that proposes the split and
+creates the results on approval. Every Task stays traceable back to the capture it came from, and
+lands on the **Pipeline** — a space-wide kanban board — to be worked to completion, optionally with an
+AI chat already aware of the task's source. A capture can be **dismissed** once processed, freeing the
+Inbox without touching the Tasks it produced.
 
 This closes the loop opened by the first increment (see
 `docs/superpowers/specs/2026-07-06-workbench-concept.md` and
-`docs/superpowers/specs/2026-07-07-sensemaking-increment-2b-pipeline-design.md`); later increments
-teach the Pipeline's companion to propose triage and learn from it. The plugin owns one ECHO type —
+`docs/superpowers/specs/2026-07-07-sensemaking-increment-2b-pipeline-design.md`) and adds the AI
+surfaces designed in `docs/superpowers/specs/2026-07-08-sensemaking-increment-2c-ai-design.md`; a later
+increment teaches the triage AI to learn from Steve's edits over time. The plugin owns one ECHO type —
 `Capture` (the source-agnostic envelope) — plus two relations (`DerivedFrom` for traceability,
-carrying the triage flavor; `ConnectedTo` for connect); it reuses the space-wide `Task` type for triage
-results and the space-wide items-variant kanban board for the Pipeline, composes `Collection` (as
-connect targets), and renders each capture's source item via that source's own card, so the Inbox
-stays source-agnostic.
+carrying the triage flavor; `ConnectedTo` for connect) and one Skill (`SensemakingTriage`, exposing the
+triage operations as tools); it reuses the space-wide `Task` type for triage results and the space-wide
+items-variant kanban board for the Pipeline, composes `Collection` (as connect targets), and renders
+each capture's source item via that source's own card, so the Inbox stays source-agnostic.
 
 ## Extensions
 
@@ -294,11 +297,47 @@ feat F-6: Ambient companion
     given: a Pipeline task or an Inbox capture
     when: the user opens it
     then: a companion chat is available for it, with no sensemaking-specific setup
+```
 
-  req F-6.2 (deferred to 2c):
-    given: a Pipeline task derived from a capture
-    when: the user opens its companion chat
-    then: the chat opens already aware of the task's source capture and referent
+```mdl
+feat F-7: AI triage and AI work
+
+  req F-7.1:
+    given: a capture in the Inbox
+    when: the user opens its "✦ AI triage" control, or opens its companion chat directly
+    then: the assistant proposes a split of the capture into to-dos, questions, and/or a connection
+
+  req F-7.2:
+    given: a proposed split the assistant has offered for a capture
+    when: the user asks the assistant to change the split before approving
+    then: only the version the user approves gets created
+
+  req F-7.3:
+    given: a split of a capture the user has approved
+    when: the assistant creates the results
+    then: the created to-dos, questions, and connection match manual triage's outcome — results are
+      listed under the capture and to-dos/questions appear on the Pipeline
+
+  req F-7.4:
+    given: a capture in the Inbox
+    when: the user views its controls
+    then: an "✦ AI triage" control sits alongside its other triage controls
+
+  req F-7.5:
+    given: a Pipeline task that was derived from a capture
+    when: the user invokes "✦ Work with AI" on it
+    then: a chat opens already aware of the task, the capture it came from, and what that capture is about
+    and: the assistant can draft or answer using that source material without the user re-supplying it
+
+  req F-7.6 (deferred):
+    given: the user has approved, adjusted, or rejected AI triage proposals over time
+    then: the assistant does not yet learn from that history to improve future proposals
+
+  req F-7.7 (deferred):
+    given: a capture that shares its source document with other captures (a cluster)
+    when: the user works a Pipeline task derived from one of those captures with AI
+    then: only that task's direct source capture and referent are brought into the chat — sibling
+      captures in the same cluster are not bound
 ```
 
 ## Acceptance
@@ -402,12 +441,43 @@ test T-9: Working a task and the ambient companion
   when: the user opens it
   then: a companion chat is available for it, with no sensemaking-specific code
   note: |
-    Degree 1 — the companion chat opening already seeded with the task's source capture and referent
-    — is deferred to Increment 2c (see the pipeline design spec §6, §8, §9.1); the plan-time spike
-    found no sensemaking-side seam short of duplicating ~150 lines of plugin-assistant's provisioner.
-    The bespoke Pipeline card with kind-icon/provenance (design spec §6 "R1") is likewise deferred;
-    the Pipeline uses the default Task card, and the capture→task link stays visible via the Inbox's
+    The bespoke Pipeline card with kind-icon/provenance (design spec §6 "R1") is deferred; the
+    Pipeline uses the default Task card, and the capture→task link stays visible via the Inbox's
     results box instead.
+```
+
+```mdl
+test T-10: AI triage proposes and creates on approval
+  desc: |
+    Partly automated. src/skills/sensemaking-skill.test.ts covers the triage skill exposing
+    CreateResult/Connect as tools; src/types/Capture.test.ts covers the capture auto-binding the
+    skill via its annotation. The full propose→approve→create conversation is scaffolded as a
+    memoized-conversation test (src/skills/triage-skill.node.test.ts) but skipped pending recorded
+    credentials — not yet running in CI (see Concerns).
+  given: a capture in the Inbox
+  when: the user opens its "✦ AI triage" control, or its companion chat directly, and approves the
+    assistant's proposed split
+  then:
+    - the assistant creates the approved to-dos and questions as results under the capture
+    - the created results appear on the Pipeline exactly as manual triage would produce them
+    - a proposed connection is recorded the same way manual connect would record it
+    - changes the user asks for before approving are reflected in what gets created, and nothing else
+```
+
+```mdl
+test T-11: Work with AI opens aware of its source
+  desc: |
+    Not yet covered by an automated test — the graph-builder action that surfaces "✦ Work with AI"
+    has no test file of its own. Verified live in the Increment 2c acceptance pass.
+  given: a Pipeline task derived from a capture
+  when: the user invokes "✦ Work with AI" on it
+  then:
+    - a chat opens with the task, its source capture, and the capture's referent all bound
+    - a task with no derived-from capture does not offer the action
+  note: |
+    Cluster-mates (other captures sharing the same referent) are not bound into the work chat —
+    only the task's direct source capture and referent. Considered and deliberately deferred (see
+    the Increment 2c design spec §7).
 ```
 
 ---
