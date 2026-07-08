@@ -4,18 +4,22 @@ name: SensemakingPlugin
 version: 0.1.0
 ---
 
-Sensemaking is the horizontal **Workbench** layer over Composer. Its first increment is the
-**Inbox**: captures — items Steve flagged from any source (fed today by `plugin-readwise`'s Readwise
-highlights) — land here, grouped by the document they came from, where Steve manually triages each
-into **results** (to-dos, questions) or **connects** it to a project, with every result traceable
-back to the capture it came from.
+Sensemaking is the horizontal **Workbench** layer over Composer. Captures — items Steve flagged from
+any source (fed today by `plugin-readwise`'s Readwise highlights) — land in the **Inbox**, grouped by
+the document they came from (the cluster), where Steve manually triages each into **Tasks** (to-dos,
+questions) or **connects** it to a project. Every Task stays traceable back to the capture it came
+from, and lands on the **Pipeline** — a space-wide kanban board — to be worked to completion. A
+capture can be **dismissed** once processed, freeing the Inbox without touching the Tasks it produced.
 
-This is the first increment of the Workbench arc (see
-`docs/superpowers/specs/2026-07-06-workbench-concept.md`); later increments add the Pipeline (tracked
-work) and AI-assisted triage, and more sources feeding the same Inbox. The plugin owns two ECHO types
-— `Capture` (the source-agnostic envelope) and `Result` — plus two relations (`DerivedFrom` for
-traceability, `ConnectedTo` for connect); it composes `Collection` (as connect targets) and renders
-each capture's source item via that source's own card, so the Inbox stays source-agnostic.
+This closes the loop opened by the first increment (see
+`docs/superpowers/specs/2026-07-06-workbench-concept.md` and
+`docs/superpowers/specs/2026-07-07-sensemaking-increment-2b-pipeline-design.md`); later increments
+teach the Pipeline's companion to propose triage and learn from it. The plugin owns one ECHO type —
+`Capture` (the source-agnostic envelope) — plus two relations (`DerivedFrom` for traceability,
+carrying the triage flavor; `ConnectedTo` for connect); it reuses the space-wide `Task` type for triage
+results and the space-wide items-variant kanban board for the Pipeline, composes `Collection` (as
+connect targets), and renders each capture's source item via that source's own card, so the Inbox
+stays source-agnostic.
 
 ## Extensions
 
@@ -37,28 +41,32 @@ type Capture
   desc: |
     The source-agnostic envelope: an item Steve flagged, where it came from, and his optional
     note/tags. `source` is the flagged item itself (a reading highlight today); `referent` is the
-    document it belongs to, used to cluster the Inbox; `flaggedAt` orders the Inbox.
+    document it belongs to, used to cluster the Inbox; `flaggedAt` orders the Inbox; `triagedAt` marks
+    the capture as dismissed (unset while it's live in the Inbox).
   fields:
     source: Ref<any>          # the flagged source item
     referent?: Ref<any>       # the document it belongs to (clusters the Inbox)
     flaggedAt: string         # ISO timestamp; orders the Inbox
     note?: string
     tags?: string[]
+    triagedAt?: string        # ISO timestamp the capture was dismissed; unset while in the Inbox
 ```
 
-```mdl
-type Result
-  desc: One triage outcome derived from a capture.
-  fields:
-    kind: todo | question
-    body: string
-```
+The plugin reuses two types it does not own: the space-wide **Task** (triage mints one per to-do /
+question, `status: todo`, title from the triage body — it also appears in any space Task table and can
+sync to `plugin-linear` / `plugin-trello`) and the space-wide items-variant **kanban board** (the
+Pipeline is one such board per space, pivoted on `Task.status`; triage appends the new Task's ref to
+it). Neither is redefined here.
 
 ## Relations
 
 ```mdl
 type DerivedFrom
-  desc: Traceability relation, source → target = Result → the Capture it was derived from. Every result stays reachable from its origin capture.
+  desc: |
+    Traceability relation, source → target = Task → the Capture it was derived from. `kind` carries
+    the triage flavor (to-do vs question). Every triage Task stays reachable from its origin capture.
+  fields:
+    kind: todo | question
 ```
 
 ```mdl
@@ -71,23 +79,41 @@ type ConnectedTo
 ```mdl
 op SensemakingOperation.CreateResult
   desc: |
-    Creates a triage Result (to-do or question) from a capture and records a DerivedFrom relation
-    from the result back to the capture, so the result is always traceable to its origin.
+    Triages a capture into a Task (to-do or question, status todo) and records a DerivedFrom
+    relation from the Task back to the capture with the triage kind, so the Task is always traceable
+    to its origin. Appends the Task's ref to the space's Pipeline board, creating the board on first
+    use.
   input:
     capture: Ref<Capture>
     kind: todo | question
     body: string
   output:
-    result: Ref<Result>
+    task: Ref<Task>
   effects: [echo:write]
 ```
 
 ```mdl
 op SensemakingOperation.Connect
-  desc: Connects a capture to a target object (a project Collection today) via a ConnectedTo relation.
+  desc: Connects a capture to a target object (a project Collection today) via a ConnectedTo relation. Never creates a Task and never touches the Pipeline board.
   input:
     capture: Ref<Capture>
     target: Ref<any>
+  effects: [echo:write]
+```
+
+```mdl
+op SensemakingOperation.DismissCapture
+  desc: Dismisses a capture from the Inbox by stamping `triagedAt`. Any Tasks the capture already produced, and their position on the Pipeline, are untouched.
+  input:
+    capture: Ref<Capture>
+  effects: [echo:write]
+```
+
+```mdl
+op SensemakingOperation.RestoreCapture
+  desc: Restores a dismissed capture to the Inbox by clearing `triagedAt`. A capture that was never dismissed never returns on its own.
+  input:
+    capture: Ref<Capture>
   effects: [echo:write]
 ```
 
@@ -96,14 +122,15 @@ op SensemakingOperation.Connect
 ```mdl
 component Inbox
   desc: |
-    The Inbox article surface for a space. Groups the space's captures under the source document
-    they came from, most-recently-active document first, and renders each capture with its triage
-    controls. Appears in the space navigation only when the space has at least one capture.
+    The Inbox article surface for a space. Groups the space's live (non-dismissed) captures under the
+    source document they came from, most-recently-active document first, and renders each capture
+    with its triage controls. A toggle reveals dismissed captures alongside the live ones. Appears in
+    the space navigation only when the space has at least one capture.
   props:
     space: Space
   layout: |
     ┌─────────────────────────────────────────────┐
-    │ N captures                                   │
+    │ N captures                    [show dismissed]│
     ├─────────────────────────────────────────────┤
     │ ┌ The Great Reorg · Azeem Azhar · 3  [↗]  ┐ │
     │ │  ● source · see in source ↗              │ │
@@ -111,7 +138,7 @@ component Inbox
     │ │  ✎ note                                  │ │
     │ │  YOUR RESULTS                            │ │
     │ │   ✓ a to-do    ↳ from this capture   ✕   │ │
-    │ │  [+ result ▾]                            │ │
+    │ │  [+ result ▾]                    [dismiss]│ │
     │ │ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈ │ │
     │ │  ● source · see in source ↗              │ │
     │ │  ▍ passage …                             │ │
@@ -123,17 +150,32 @@ component Inbox
 component CaptureRow
   desc: |
     One capture within the Inbox: its source item rendered inline via that source's own card, a
-    source-tag with a link to the item's origin, an inline list of the capture's results (each
-    labelled as derived from this capture and individually removable), and a "+ result" control to
-    add a to-do / question or connect the capture to a project. Aligned in a single body column so
-    the source card, results, and controls share one left edge.
+    source-tag with a link to the item's origin, an inline list of the capture's Tasks (each
+    labelled as derived from this capture and individually removable), a "+ result" control to
+    add a to-do / question or connect the capture to a project, and a dismiss / restore control
+    reflecting whether the capture has been triaged out of the Inbox. Aligned in a single body
+    column so the source card, Tasks, and controls share one left edge.
   props:
     capture: Capture
     space: Space
   actions:
-    addResult(kind) → Result
+    addResult(kind) → Task
     connect(target)
-    removeResult(result)
+    removeResult(task)
+    dismiss()
+    restore()
+```
+
+```mdl
+component Pipeline
+  desc: |
+    The space's Pipeline board — the items-variant kanban board triage appends Tasks to — rendered
+    with plugin-kanban's stock board components. Cards are Tasks, using the default Task card
+    (title + status; a bespoke provenance card is deferred, see Non-goals); columns derive from
+    `Task.status`; dragging a card between columns sets its status. Appears in the space navigation
+    only once the board exists (created lazily by the first triage).
+  props:
+    space: Space
 ```
 
 ## Features
@@ -163,24 +205,26 @@ feat F-1: Inbox
 ```
 
 ```mdl
-feat F-2: Triage into results
+feat F-2: Triage into work
 
   req F-2.1:
     given: a capture in the Inbox
     when: the user adds a to-do or a question from the capture's "+ result" control
-    then: the result is created and listed under the capture
-    and: the result records the capture it was derived from
+    then: a task is created for it and listed under the capture
+    and: the task records the capture it was derived from
+    and: the task appears on the Pipeline in its first (to-work) column
 
   req F-2.2:
-    given: a capture with one or more results
+    given: a capture with one or more tasks derived from it
     when: the user views it
-    then: each result shows its kind (to-do or question) and its text
-    and: each result shows that it was derived from this capture
+    then: each task shows its kind (to-do or question) and its text
+    and: each task shows that it was derived from this capture
 
   req F-2.3:
-    given: a result listed under a capture
+    given: a task listed under a capture
     when: the user removes it
-    then: the result no longer appears under the capture
+    then: the task no longer appears under the capture
+    and: the task no longer appears on the Pipeline
 ```
 
 ```mdl
@@ -190,6 +234,7 @@ feat F-3: Connect
     given: a capture in the Inbox and one or more projects in the space
     when: the user connects the capture to a project from the "+ result" control
     then: a connection is recorded from the capture to that project
+    and: nothing new appears on the Pipeline
 
   req F-3.2:
     given: a space with no projects
@@ -197,24 +242,84 @@ feat F-3: Connect
     then: the control indicates there are no projects to connect to
 ```
 
-## Acceptance
-
 ```mdl
-test T-1: Triage creates a result traceable to its capture
-  desc: Automated — src/operations/triage.test.ts, src/types/relations.test.ts, src/types/Result.test.ts.
-  given: a capture
-  when: a to-do result is created from it
-  then:
-    - the result is persisted with its kind and body
-    - the result is reachable from the capture via the DerivedFrom relation
+feat F-4: Inbox lifecycle — dismiss and restore
+
+  req F-4.1:
+    given: a capture in the Inbox, triaged or not
+    when: the user dismisses it
+    then: the capture leaves the Inbox's default view
+    and: any tasks it produced remain on the Pipeline in their current column, unaffected
+
+  req F-4.2:
+    given: a capture that produced no tasks
+    when: the user dismisses it
+    then: the capture leaves the Inbox's default view
+    and: no task is created
+
+  req F-4.3:
+    given: the last remaining capture under a cluster
+    when: the user dismisses it
+    then: that cluster disappears from the Inbox's default view
+    and: a later capture arriving on the same referent reappears as a cluster showing only the new capture
+
+  req F-4.4:
+    given: a dismissed capture
+    when: the user restores it
+    then: it returns to the Inbox's default view
+    and: a capture that was never dismissed never returns on its own
 ```
 
 ```mdl
-test T-2: Connect records a relation from the capture to the target
+feat F-5: Pipeline — working a task
+
+  req F-5.1:
+    given: a task on the Pipeline
+    when: the user moves it to a later column
+    then: it shows in that column
+    and: the capture it was derived from (if still in the Inbox) is unaffected
+
+  req F-5.2:
+    given: a task on the Pipeline in its final column
+    when: the user views it
+    then: it shows as done there
+```
+
+```mdl
+feat F-6: Ambient companion
+
+  req F-6.1:
+    given: a Pipeline task or an Inbox capture
+    when: the user opens it
+    then: a companion chat is available for it, with no sensemaking-specific setup
+
+  req F-6.2 (deferred to 2c):
+    given: a Pipeline task derived from a capture
+    when: the user opens its companion chat
+    then: the chat opens already aware of the task's source capture and referent
+```
+
+## Acceptance
+
+```mdl
+test T-1: Triage creates a task traceable to its capture and lands it on the Pipeline
+  desc: Automated — src/operations/triage.test.ts, src/operations/pipeline.test.ts, src/types/relations.test.ts.
+  given: a capture
+  when: a to-do task is created from it
+  then:
+    - the task is persisted with its title and status
+    - the task is reachable from the capture via the DerivedFrom relation, carrying the triage kind
+    - the task's ref is appended to the space's Pipeline board
+```
+
+```mdl
+test T-2: Connect is not board work
   desc: Automated — src/operations/triage.test.ts, src/types/relations.test.ts.
   given: a capture and a target object
   when: the capture is connected to the target
-  then: a ConnectedTo relation exists from the capture to the target
+  then:
+    - a ConnectedTo relation exists from the capture to the target
+    - no task is created and the Pipeline board gains no item for the capture or the target
 ```
 
 ```mdl
@@ -247,11 +352,60 @@ test T-5: Walking-skeleton acceptance — capture, triage, connect, verified aga
     - captures are grouped by source document, most-recently-active first
     - each capture shows its source item inline with a link to its origin
     - adding a to-do / question lists it under the capture, marked as derived from it
-    - removing a result drops it from the capture
+    - removing a task drops it from the capture and from the Pipeline
     - connecting a capture to a project records the connection
     - the rendered Inbox matches the Workbench mockup on every measured property (per the
       visual-verification differ), residual differences being deliberate design-token / platform
       choices only
+```
+
+```mdl
+test T-6: Dismiss frees the Inbox but keeps the task
+  desc: Automated — src/operations/triage.test.ts.
+  given: a capture that has been triaged into a task
+  when: the capture is dismissed
+  then:
+    - the capture is excluded from the Inbox's default (non-dismissed) view
+    - the task it produced still exists on the Pipeline board, in its current column
+```
+
+```mdl
+test T-7: Dismiss an untriaged capture
+  desc: Automated — src/operations/triage.test.ts.
+  given: a capture that has produced no tasks
+  when: the capture is dismissed
+  then:
+    - the capture is excluded from the Inbox's default view
+    - no task is created
+```
+
+```mdl
+test T-8: A cluster empties on dismiss and restore returns it
+  desc: Automated — src/operations/triage.test.ts.
+  given: a single capture under a referent
+  when: the capture is dismissed
+  then: clustering the Inbox's default view yields no cluster for that referent
+  when: the capture is then restored
+  then: clustering the Inbox's default view yields the cluster again, containing the capture
+```
+
+```mdl
+test T-9: Working a task and the ambient companion
+  desc: |
+    Working a task (moving it between Pipeline columns) is plugin-kanban's stock board behavior, not
+    sensemaking-specific logic — covered by plugin-kanban's own tests, not duplicated here. The
+    ambient companion (Degree 0) is likewise free behavior from plugin-assistant's companion-chat
+    provisioner, verified live rather than by a sensemaking unit test.
+  given: a task on the Pipeline board
+  when: the user opens it
+  then: a companion chat is available for it, with no sensemaking-specific code
+  note: |
+    Degree 1 — the companion chat opening already seeded with the task's source capture and referent
+    — is deferred to Increment 2c (see the pipeline design spec §6, §8, §9.1); the plan-time spike
+    found no sensemaking-side seam short of duplicating ~150 lines of plugin-assistant's provisioner.
+    The bespoke Pipeline card with kind-icon/provenance (design spec §6 "R1") is likewise deferred;
+    the Pipeline uses the default Task card, and the capture→task link stays visible via the Inbox's
+    results box instead.
 ```
 
 ---
