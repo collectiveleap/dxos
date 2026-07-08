@@ -2,13 +2,13 @@
 // Copyright 2026 DXOS.org
 //
 
-import React, { type CSSProperties } from 'react';
+import React, { type CSSProperties, useState } from 'react';
 
 import * as Schema from 'effect/Schema';
 
 import { Entity, Filter } from '@dxos/echo';
 import { type Space, useQuery } from '@dxos/react-client/echo';
-import { Icon, Message, ScrollArea, useTranslation } from '@dxos/react-ui';
+import { Icon, Message, ScrollArea, Toolbar, useTranslation } from '@dxos/react-ui';
 
 import { meta } from '#meta';
 import { Capture } from '#types';
@@ -58,15 +58,34 @@ export type InboxProps = {
 
 export const Inbox = ({ space }: InboxProps) => {
   const { t } = useTranslation(meta.profile.key);
+  const [showDismissed, setShowDismissed] = useState(false);
   const captures = useQuery(space.db, Filter.type(Capture.Capture));
-  const clusters = clusterByReferent(captures);
+  const visible = showDismissed ? captures : captures.filter((capture) => !capture.triagedAt);
+  const clusters = clusterByReferent(visible);
+
+  const toolbar = (
+    <Toolbar.Root classNames='pbs-2 pbe-2 ps-3 pe-3'>
+      <Toolbar.ToggleGroup
+        type='single'
+        value={showDismissed ? 'show-dismissed' : ''}
+        onValueChange={(value) => setShowDismissed(value === 'show-dismissed')}
+      >
+        <Toolbar.ToggleGroupItem data-testid='inbox.show-dismissed' value='show-dismissed' density='sm'>
+          {t('inbox.show-dismissed.label')}
+        </Toolbar.ToggleGroupItem>
+      </Toolbar.ToggleGroup>
+    </Toolbar.Root>
+  );
 
   if (clusters.length === 0) {
     return (
-      <div className='dx-base-surface flex flex-col items-center justify-center bs-full gap-3 p-8 text-center' style={warmSurfaces}>
-        <Message.Root valence='warning'>
-          <Message.Title>{t('inbox-empty.message')}</Message.Title>
-        </Message.Root>
+      <div className='dx-base-surface flex flex-col bs-full' style={warmSurfaces}>
+        {toolbar}
+        <div className='flex flex-col items-center justify-center flex-1 gap-3 p-8 text-center'>
+          <Message.Root valence='warning'>
+            <Message.Title>{t('inbox-empty.message')}</Message.Title>
+          </Message.Root>
+        </div>
       </div>
     );
   }
@@ -74,9 +93,10 @@ export const Inbox = ({ space }: InboxProps) => {
   return (
     <ScrollArea.Root classNames='dx-base-surface' style={warmSurfaces}>
       <ScrollArea.Viewport>
+        {toolbar}
         <div className='p-4 max-is-[54rem] mli-auto'>
           <p className='mbe-3 font-mono text-xs uppercase tracking-wide text-subdued'>
-            {t('captures-count.label', { count: captures.length })}
+            {t('captures-count.label', { count: visible.length })}
           </p>
           {clusters.map((cluster) => {
             const url = cluster.referent ? getReferentUrl(cluster.referent) : undefined;

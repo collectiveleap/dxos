@@ -70,6 +70,14 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
     [space],
   );
 
+  const dismiss = useCallback(async () => {
+    await invokePromise(SensemakingOperation.DismissCapture, { capture: Ref.make(capture) }, { spaceId: space.db?.spaceId });
+  }, [capture, invokePromise, space]);
+
+  const restore = useCallback(async () => {
+    await invokePromise(SensemakingOperation.RestoreCapture, { capture: Ref.make(capture) }, { spaceId: space.db?.spaceId });
+  }, [capture, invokePromise, space]);
+
   if (!source) {
     return null;
   }
@@ -196,6 +204,27 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
+          )}
+          {capture.triagedAt ? (
+            <Button
+              data-testid='inbox.restore'
+              density='sm'
+              variant='outline'
+              classNames='text-[11px] rounded-[7px]! border-[#d9d3c8]! text-[#4b463f] dark:text-neutral-300'
+              onClick={restore}
+            >
+              {t('inbox.restore.label')}
+            </Button>
+          ) : (
+            <Button
+              data-testid='inbox.dismiss'
+              density='sm'
+              variant='outline'
+              classNames='text-[11px] rounded-[7px]! border-[#d9d3c8]! text-[#4b463f] dark:text-neutral-300'
+              onClick={dismiss}
+            >
+              {t('inbox.dismiss.label')}
+            </Button>
           )}
         </div>
       </div>
