@@ -6,7 +6,10 @@
 
 import * as Schema from 'effect/Schema';
 
+import { AppAnnotation } from '@dxos/app-toolkit';
 import { Annotation, DXN, Obj, Ref, Type } from '@dxos/echo';
+
+import { SENSEMAKING_SKILL_KEY } from '../skills/keys';
 
 /**
  * A flagged unit of sensemaking — a copy-on-write envelope over a source object. Its existence is
@@ -22,7 +25,10 @@ export class Capture extends Type.makeObject<Capture>(DXN.make('org.dxos.type.ca
     tags: Schema.optional(Schema.Array(Schema.String)),
     /** ISO 8601 dismiss timestamp. Unset means the capture is in the Inbox; set means it has been triaged. */
     triagedAt: Schema.optional(Schema.String),
-  }).pipe(Annotation.IconAnnotation.set({ icon: 'ph--flag--regular', hue: 'amber' })),
+  }).pipe(
+    Annotation.IconAnnotation.set({ icon: 'ph--flag--regular', hue: 'amber' }),
+    AppAnnotation.SkillsAnnotation.set([SENSEMAKING_SKILL_KEY]),
+  ),
 ) {}
 
 export const make = (props: Obj.MakeProps<typeof Capture>): Capture => Obj.make(Capture, props);

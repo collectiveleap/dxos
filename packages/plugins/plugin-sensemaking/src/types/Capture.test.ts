@@ -4,9 +4,13 @@
 
 import { describe, test } from 'vitest';
 
-import { Obj, Ref } from '@dxos/echo';
+import * as Option from 'effect/Option';
+
+import { AppAnnotation } from '@dxos/app-toolkit';
+import { Obj, Ref, Type } from '@dxos/echo';
 import { Task } from '@dxos/types';
 
+import { SENSEMAKING_SKILL_KEY } from '../skills/keys';
 import { TestLayer } from '../test/test-layer';
 
 import * as Capture from './Capture';
@@ -28,5 +32,12 @@ describe('Capture', () => {
     } finally {
       await close();
     }
+  });
+
+  test('carries the sensemaking skill annotation for the AI companion', ({ expect }) => {
+    const keys = Option.getOrElse(() => [] as string[])(
+      AppAnnotation.SkillsAnnotation.get(Type.getSchema(Capture.Capture)),
+    );
+    expect(keys).toContain(SENSEMAKING_SKILL_KEY);
   });
 });
