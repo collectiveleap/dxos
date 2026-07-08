@@ -3,6 +3,7 @@ language: typescript
 tags:
   - ts-build
   - ts-test
+  - memoized-llm
   - pack
 tasks:
   compile:

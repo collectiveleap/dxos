@@ -26,10 +26,19 @@
       "path": "../../common/errors"
     },
     {
+      "path": "../../common/keys"
+    },
+    {
       "path": "../../common/util"
     },
     {
+      "path": "../../core/compute/assistant-toolkit"
+    },
+    {
       "path": "../../core/compute/compute"
+    },
+    {
+      "path": "../../core/compute/functions-runtime"
     },
     {
       "path": "../../core/echo/echo"
