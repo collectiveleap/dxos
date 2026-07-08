@@ -30,6 +30,9 @@ export const findOrCreatePipeline = async (db: Database.Database): Promise<Kanba
     Obj.make(Kanban.Kanban, {
       [Obj.Meta]: { keys: [fk] },
       name: 'Pipeline',
+      // Seed only the `Task.status` columns; the kanban's built-in "Uncategorized" column is left
+      // visible on purpose (not hidden) as a monitor — a card landing there means a Task was created
+      // with a missing or unexpected status, which should be caught rather than hidden.
       arrangement: {
         order: [...STATUS_COLUMNS],
         columns: Object.fromEntries(STATUS_COLUMNS.map((id) => [id, { ids: [] }])),
