@@ -9,9 +9,11 @@ import { Database, Obj, Ref } from '@dxos/echo';
 
 import { DatabaseNotFoundError } from '../errors';
 import { SensemakingOperation } from '../types';
+import { appendToPipeline } from './pipeline';
 import { connect, createResult } from './triage';
 
 export * from './cluster';
+export * from './pipeline';
 export * from './triage';
 
 /**
@@ -28,6 +30,7 @@ const CreateResultHandler = SensemakingOperation.CreateResult.pipe(
         return yield* Effect.fail(new DatabaseNotFoundError());
       }
       const { task } = createResult(db, capture, input.kind, input.body);
+      yield* Effect.promise(() => appendToPipeline(db, task));
       return { task: Ref.make(task) };
     }),
   ),

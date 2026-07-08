@@ -3,6 +3,7 @@
 //
 
 import { EchoTestBuilder } from '@dxos/echo-client/testing';
+import { Kanban } from '@dxos/plugin-kanban';
 import { Task } from '@dxos/types';
 
 import { Capture, ConnectedTo, DerivedFrom } from '../types';
@@ -14,7 +15,7 @@ import { Capture, ConnectedTo, DerivedFrom } from '../types';
 export const TestLayer = async () => {
   const builder = await new EchoTestBuilder().open();
   const { db } = await builder.createDatabase({
-    types: [Capture.Capture, Task.Task, DerivedFrom.DerivedFrom, ConnectedTo.ConnectedTo],
+    types: [Capture.Capture, Task.Task, DerivedFrom.DerivedFrom, ConnectedTo.ConnectedTo, Kanban.Kanban],
   });
 
   return {

@@ -9,3 +9,6 @@ export const INBOX_NODE_TYPE = `${meta.profile.key}.inbox`;
 
 /** Sentinel `data` for the Inbox view node (non-null so the nav tree can select it). */
 export const INBOX_NODE_DATA = `${meta.profile.key}.inbox-view` as const;
+
+/** Foreign key source for the space's single sensemaking Pipeline board. */
+export const SENSEMAKING_PIPELINE = `${meta.profile.key}.pipeline`;

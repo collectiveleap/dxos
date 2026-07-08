@@ -14800,6 +14800,9 @@ importers:
       '@dxos/plugin-graph':
         specifier: workspace:*
         version: link:../plugin-graph
+      '@dxos/plugin-kanban':
+        specifier: workspace:*
+        version: link:../plugin-kanban
       '@dxos/plugin-space':
         specifier: workspace:*
         version: link:../plugin-space
