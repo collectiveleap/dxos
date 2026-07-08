@@ -8,17 +8,18 @@ import * as Schema from 'effect/Schema';
 
 import { Operation } from '@dxos/compute';
 import { DXN, Obj, Ref } from '@dxos/echo';
+import { Task } from '@dxos/types';
 
 import { meta } from '#meta';
 
 import * as Capture from './Capture';
-import * as Result from './Result';
+import * as DerivedFrom from './DerivedFrom';
 
 const makeKey = (name: string) => DXN.make(`${meta.profile.key}.operation.${name}`);
 
 /**
- * Triage a {@link Capture.Capture} into a {@link Result.Result}: creates the Result and a
- * `DerivedFrom` traceability relation linking it back to the capture.
+ * Triage a {@link Capture.Capture} into a {@link Task.Task}: creates the Task and a
+ * `DerivedFrom` traceability relation linking it back to the capture, carrying the triage `kind`.
  */
 export const CreateResult = Operation.make({
   meta: {
@@ -29,11 +30,11 @@ export const CreateResult = Operation.make({
   },
   input: Schema.Struct({
     capture: Ref.Ref(Capture.Capture),
-    kind: Result.Kind,
+    kind: DerivedFrom.Kind,
     body: Schema.String,
   }),
   output: Schema.Struct({
-    result: Ref.Ref(Result.Result),
+    task: Ref.Ref(Task.Task),
   }),
 }).pipe(Operation.visible);
 

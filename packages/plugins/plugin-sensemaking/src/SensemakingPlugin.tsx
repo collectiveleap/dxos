@@ -5,15 +5,16 @@
 import { ActivationEvent, Plugin } from '@dxos/app-framework';
 import { AppActivationEvents, AppPlugin } from '@dxos/app-toolkit';
 import { AttentionEvents } from '@dxos/plugin-attention';
+import { Task } from '@dxos/types';
 
 import { AppGraphBuilder, OperationHandler, ReactSurface } from '#capabilities';
 import { meta } from '#meta';
 import { translations } from '#translations';
-import { Capture, ConnectedTo, DerivedFrom, Result } from '#types';
+import { Capture, ConnectedTo, DerivedFrom } from '#types';
 
 export const SensemakingPlugin = Plugin.define(meta).pipe(
   AppPlugin.addSchemaModule({
-    schema: [Capture.Capture, Result.Result, DerivedFrom.DerivedFrom, ConnectedTo.ConnectedTo],
+    schema: [Capture.Capture, Task.Task, DerivedFrom.DerivedFrom, ConnectedTo.ConnectedTo],
   }),
   AppPlugin.addAppGraphModule({
     activatesOn: ActivationEvent.allOf(AppActivationEvents.SetupAppGraph, AttentionEvents.AttentionReady),

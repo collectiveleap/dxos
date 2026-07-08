@@ -44,6 +44,9 @@
       "path": "../../sdk/react-client"
     },
     {
+      "path": "../../sdk/types"
+    },
+    {
       "path": "../../ui/react-ui"
     },
     {

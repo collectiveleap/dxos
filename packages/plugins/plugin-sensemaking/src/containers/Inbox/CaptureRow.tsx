@@ -6,12 +6,12 @@ import React, { useCallback, useState } from 'react';
 
 import { Surface, useOperationInvoker } from '@dxos/app-framework/ui';
 import { AppSurface } from '@dxos/app-toolkit/ui';
-import { Collection, Entity, Filter, Query, Ref } from '@dxos/echo';
+import { Collection, Entity, Filter, Query, Ref, Relation } from '@dxos/echo';
 import { type Space, useQuery } from '@dxos/react-client/echo';
 import { Button, DropdownMenu, IconButton, Input, useTranslation } from '@dxos/react-ui';
 
 import { meta } from '#meta';
-import { Capture, DerivedFrom, Result, SensemakingOperation } from '#types';
+import { Capture, DerivedFrom, SensemakingOperation } from '#types';
 
 export type CaptureRowProps = {
   readonly capture: Capture.Capture;
@@ -22,17 +22,20 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
   const { t } = useTranslation(meta.profile.key);
   const { invokePromise } = useOperationInvoker();
   const [body, setBody] = useState('');
-  // When set, the inline body input is revealed and its commit creates a Result of this kind. The
+  // When set, the inline body input is revealed and its commit creates a Task of this kind. The
   // `+ result ▾` menu items (To-do / Question) set it; committing or cancelling clears it.
-  const [pendingKind, setPendingKind] = useState<Result.Kind | undefined>(undefined);
+  const [pendingKind, setPendingKind] = useState<DerivedFrom.Kind | undefined>(undefined);
   const source = capture.source.target;
   const collections = useQuery(space.db, Filter.type(Collection.Collection));
-  // Every Result whose `DerivedFrom` relation targets this capture. Typed via `DerivedFrom.source`
-  // (a `Result.Result`), so the reverse-query needs no cast.
-  const results = useQuery(space.db, Query.select(Filter.id(capture.id)).targetOf(DerivedFrom.DerivedFrom).source());
+  // Every `DerivedFrom` relation targeting this capture. `kind` lives on the relation; the Task
+  // (the triage result) is reached via `Relation.getSource`.
+  const derivedFromRelations = useQuery(
+    space.db,
+    Query.select(Filter.id(capture.id)).targetOf(DerivedFrom.DerivedFrom),
+  );
 
   const addResult = useCallback(
-    async (kind: Result.Kind) => {
+    async (kind: DerivedFrom.Kind) => {
       if (body.trim().length === 0) {
         return;
       }
@@ -59,10 +62,10 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
   );
 
   const removeResult = useCallback(
-    (result: Result.Result) => {
-      // Deletes the Result object. The `DerivedFrom` relation is left in place; it dangles harmlessly
-      // (the reverse-query filters by `Result.instanceOf`, so an orphaned relation never renders).
-      space.db.remove(result);
+    (relation: DerivedFrom.DerivedFrom) => {
+      // Deletes the Task and the traceability relation together; neither is meaningful without the other.
+      space.db.remove(Relation.getSource(relation));
+      space.db.remove(relation);
     },
     [space],
   );
@@ -70,8 +73,6 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
   if (!source) {
     return null;
   }
-
-  const triageResults = results.filter(Result.instanceOf);
 
   return (
     <div
@@ -87,7 +88,7 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
       />
       <div className='min-is-0'>
         <Surface.Surface type={AppSurface.CardContent} data={{ subject: source }} limit={1} />
-        {triageResults.length > 0 && (
+        {derivedFromRelations.length > 0 && (
           <div
             data-testid='inbox.results-block'
             className='mbs-1.5 pbs-1.5 border-bs border-dashed border-subdued-separator'
@@ -99,33 +100,36 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
               {t('your-results.label')}
             </p>
             <div className='flex flex-col gap-1.5'>
-              {triageResults.map((result) => (
-                <div key={result.id} className='grid grid-cols-[17px_1fr_auto] gap-2 items-start text-xs'>
-                  <span
-                    aria-hidden
-                    data-testid={result.kind === 'todo' ? 'inbox.result-icon-todo' : undefined}
-                    className={`w-[15px] h-[15px] mbs-0.5 rounded-[5px] grid place-items-center text-[9px] text-white ${
-                      result.kind === 'todo' ? 'bg-blue-600' : 'bg-purple-600'
-                    }`}
-                  >
-                    {result.kind === 'todo' ? '✓' : '?'}
-                  </span>
-                  <span className='min-is-0'>
-                    {result.body}
-                    <span className='block text-[10px] text-description'>{t('result-trace.label')}</span>
-                  </span>
-                  <IconButton
-                    iconOnly
-                    variant='ghost'
-                    density='sm'
-                    icon='ph--x--regular'
-                    size={3}
-                    label={t('result-remove.label')}
-                    classNames='text-subdued'
-                    onClick={() => removeResult(result)}
-                  />
-                </div>
-              ))}
+              {derivedFromRelations.map((relation) => {
+                const task = Relation.getSource(relation);
+                return (
+                  <div key={relation.id} className='grid grid-cols-[17px_1fr_auto] gap-2 items-start text-xs'>
+                    <span
+                      aria-hidden
+                      data-testid={relation.kind === 'todo' ? 'inbox.result-icon-todo' : undefined}
+                      className={`w-[15px] h-[15px] mbs-0.5 rounded-[5px] grid place-items-center text-[9px] text-white ${
+                        relation.kind === 'todo' ? 'bg-blue-600' : 'bg-purple-600'
+                      }`}
+                    >
+                      {relation.kind === 'todo' ? '✓' : '?'}
+                    </span>
+                    <span className='min-is-0'>
+                      {task.title}
+                      <span className='block text-[10px] text-description'>{t('result-trace.label')}</span>
+                    </span>
+                    <IconButton
+                      iconOnly
+                      variant='ghost'
+                      density='sm'
+                      icon='ph--x--regular'
+                      size={3}
+                      label={t('result-remove.label')}
+                      classNames='text-subdued'
+                      onClick={() => removeResult(relation)}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

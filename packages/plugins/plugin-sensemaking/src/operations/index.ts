@@ -27,8 +27,8 @@ const CreateResultHandler = SensemakingOperation.CreateResult.pipe(
       if (!db) {
         return yield* Effect.fail(new DatabaseNotFoundError());
       }
-      const { result } = createResult(db, capture, input.kind, input.body);
-      return { result: Ref.make(result) };
+      const { task } = createResult(db, capture, input.kind, input.body);
+      return { task: Ref.make(task) };
     }),
   ),
 );

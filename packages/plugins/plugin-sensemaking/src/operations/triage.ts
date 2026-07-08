@@ -3,23 +3,24 @@
 //
 
 import { type Database, Obj, Relation } from '@dxos/echo';
+import { Task } from '@dxos/types';
 
-import { Capture, ConnectedTo, DerivedFrom, Result } from '../types';
+import { Capture, ConnectedTo, DerivedFrom } from '../types';
 
 /**
- * Create a triage {@link Result.Result} from a {@link Capture.Capture} and a {@link DerivedFrom.DerivedFrom}
- * traceability relation linking the new Result back to the Capture it was derived from. Synchronous:
- * `db.add` persists eagerly and returns the live object.
+ * Create a triage {@link Task.Task} from a {@link Capture.Capture} and a {@link DerivedFrom.DerivedFrom}
+ * traceability relation linking the new Task back to the Capture it was derived from, carrying the
+ * triage `kind` (to-do vs question). Synchronous: `db.add` persists eagerly and returns the live object.
  */
 export const createResult = (
   db: Database.Database,
   capture: Capture.Capture,
-  kind: Result.Kind,
+  kind: DerivedFrom.Kind,
   body: string,
-): { result: Result.Result; relation: DerivedFrom.DerivedFrom } => {
-  const result = db.add(Result.make({ kind, body }));
-  const relation = db.add(DerivedFrom.make({ [Relation.Source]: result, [Relation.Target]: capture }));
-  return { result, relation };
+): { task: Task.Task; relation: DerivedFrom.DerivedFrom } => {
+  const task = db.add(Task.make({ title: body, status: 'todo' }));
+  const relation = db.add(DerivedFrom.make({ [Relation.Source]: task, [Relation.Target]: capture, kind }));
+  return { task, relation };
 };
 
 /**

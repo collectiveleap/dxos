@@ -5,29 +5,30 @@
 import { describe, test } from 'vitest';
 
 import { Ref, Relation } from '@dxos/echo';
+import { Task } from '@dxos/types';
 
 import * as Capture from './Capture';
 import * as ConnectedTo from './ConnectedTo';
 import * as DerivedFrom from './DerivedFrom';
-import * as Result from './Result';
 
 describe('sensemaking relations', () => {
-  test('DerivedFrom traces a Result back to its Capture', ({ expect }) => {
-    const referent = Result.make({ kind: 'todo', body: 'Referent' });
+  test('DerivedFrom traces a Task back to its Capture with a kind', ({ expect }) => {
+    const referent = Task.make({ title: 'Referent', status: 'todo' });
     const capture = Capture.make({ source: Ref.make(referent), flaggedAt: '2026-07-06T00:00:00Z' });
-    const result = Result.make({ kind: 'todo', body: 'Do it' });
+    const task = Task.make({ title: 'Do it', status: 'todo' });
 
-    const derivedFrom = DerivedFrom.make({ [Relation.Source]: result, [Relation.Target]: capture });
+    const derivedFrom = DerivedFrom.make({ [Relation.Source]: task, [Relation.Target]: capture, kind: 'todo' });
 
     expect(Relation.isRelation(derivedFrom)).to.be.true;
-    expect(Relation.getSource(derivedFrom)).to.eq(result);
+    expect(Relation.getSource(derivedFrom)).to.eq(task);
     expect(Relation.getTarget(derivedFrom)).to.eq(capture);
+    expect(derivedFrom.kind).to.eq('todo');
   });
 
   test('ConnectedTo connects a Capture to any target object', ({ expect }) => {
-    const referent = Result.make({ kind: 'todo', body: 'Referent' });
+    const referent = Task.make({ title: 'Referent', status: 'todo' });
     const capture = Capture.make({ source: Ref.make(referent), flaggedAt: '2026-07-06T00:00:00Z' });
-    const target = Result.make({ kind: 'question', body: 'What is this about?' });
+    const target = Task.make({ title: 'What is this about?', status: 'todo' });
 
     const connectedTo = ConnectedTo.make({ [Relation.Source]: capture, [Relation.Target]: target });
 

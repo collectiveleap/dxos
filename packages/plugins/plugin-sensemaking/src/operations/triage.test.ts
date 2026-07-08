@@ -5,25 +5,27 @@
 import { describe, test } from 'vitest';
 
 import { Ref, Relation } from '@dxos/echo';
+import { Task } from '@dxos/types';
 
 import { TestLayer } from '../test/test-layer';
-import { Capture, Result } from '../types';
+import { Capture } from '../types';
 
 import { connect, createResult } from './triage';
 
 describe('triage operations', () => {
-  test('createResult persists a Result and traces it to the capture via DerivedFrom', async ({ expect }) => {
+  test('createResult mints a to-do Task and traces it to the capture with kind', async ({ expect }) => {
     const { db, close } = await TestLayer();
     try {
-      const source = db.add(Result.make({ kind: 'todo', body: 'Source' }));
-      const capture = db.add(Capture.make({ source: Ref.make(source), flaggedAt: '2026-07-06T00:00:00Z' }));
+      const source = db.add(Task.make({ title: 'src', status: 'todo' }));
+      const capture = db.add(Capture.make({ source: Ref.make(source), flaggedAt: '2026-07-07T00:00:00Z' }));
 
-      const { result, relation } = createResult(db, capture, 'todo', 'Draft it');
+      const { task, relation } = createResult(db, capture, 'todo', 'Draft a post');
 
-      expect(result.kind).to.eq('todo');
-      expect(result.body).to.eq('Draft it');
-      expect(Relation.getSource(relation)).to.eq(result);
-      expect(Relation.getTarget(relation)).to.eq(capture);
+      expect(task.title).toEqual('Draft a post');
+      expect(task.status).toEqual('todo');
+      expect(relation.kind).toEqual('todo');
+      expect(Relation.getSource(relation)).toEqual(task);
+      expect(Relation.getTarget(relation)).toEqual(capture);
     } finally {
       await close();
     }
@@ -32,9 +34,9 @@ describe('triage operations', () => {
   test('connect creates a ConnectedTo relation from the capture to the target', async ({ expect }) => {
     const { db, close } = await TestLayer();
     try {
-      const source = db.add(Result.make({ kind: 'todo', body: 'Source' }));
+      const source = db.add(Task.make({ title: 'src', status: 'todo' }));
       const capture = db.add(Capture.make({ source: Ref.make(source), flaggedAt: '2026-07-06T00:00:00Z' }));
-      const target = db.add(Result.make({ kind: 'question', body: 'What is this about?' }));
+      const target = db.add(Task.make({ title: 'What is this about?', status: 'todo' }));
 
       const { relation } = connect(db, capture, target);
 
