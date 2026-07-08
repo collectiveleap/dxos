@@ -172,6 +172,29 @@ describe('captureHighlights', () => {
     }
   });
 
+  test('dedups Captures when the same highlight appears twice in one run (pagination duplicates)', async ({
+    expect,
+  }) => {
+    const { db, space, run, close } = await TestLayer();
+    try {
+      const container = db.add(Readwise.make({ name: 'Test' }));
+      // A paginated export can return the same highlight on more than one page, so a single sync's
+      // flattened input contains the same `readwiseId` more than once. Each occurrence must resolve
+      // to one Capture, not a new one.
+      const highlights = [
+        wire({ readwiseId: 'rw-1', sourceId: 'src-1' }),
+        wire({ readwiseId: 'rw-1', sourceId: 'src-1' }),
+      ];
+
+      await run(captureHighlights({ db: space.db, container }, highlights));
+
+      const captures = await db.query(Query.select(Filter.type(Capture.Capture))).run();
+      expect(captures.length).toBe(1);
+    } finally {
+      await close();
+    }
+  });
+
   test('refreshes Highlight.origin on update-in-place', async ({ expect }) => {
     const { db, space, run, close } = await TestLayer();
     try {
