@@ -24,7 +24,7 @@ One primitive recurs at every stage: **select a unit → produce artifacts from 
 | Binding | Unit | Artifacts | Surface | Manual (2b) | AI (later) |
 |---|---|---|---|---|---|
 | **Triage** | a Capture | Tasks + connections | Inbox card | `+ result` | seeded proposal + learning loop (2c) |
-| **Work** | a Task | the worked output | Pipeline card | you do it, move the card | seeded work chat (Degree 1, 2b) |
+| **Work** | a Task | the worked output | Pipeline card | you do it, move the card | ambient chat (Degree 0, 2b); seeded work chat (Degree 1 → 2c) |
 
 The **same ambient companion chat** is the shared surface at both levels (§3, §6). 2b builds the two *manual* paths and the *free/seeded* AI; 2c teaches the companion to **propose and learn**. We **name** the spine here but do **not** abstract it in code yet — only manual instances exist, and 2c's AI binding is the second concrete instance that will reveal the real seam. Abstract when there are two, not one.
 
@@ -61,7 +61,7 @@ The blocker from the backlog, resolved:
 
 - **Inbox** (existing surface, extended): each capture gains a **dismiss** control; its results box now lists the capture's **Tasks** (resolved via `DerivedFrom`), each with the ✓ to-do / ? question icon from `DerivedFrom.kind`; `+ result` mints Tasks (to-do/question) or a connect relation.
 - **Pipeline** (new nav entry under **Workbench**): the items-variant Kanban, rendered with `plugin-kanban`'s board components. Cards are Tasks; columns derive from `Task.status` (stock labels **Todo / In Progress / Done** — the mockup's "To work / Working / Done" wording would require forking the Task schema, so it's a deferred nicety); dragging a card between columns sets `Task.status`. The card uses the **default Task card** (title + status): a bespoke card with the kind icon and a `↳ from <source> · <referent>` provenance line is **deferred** (a `CardContent` renderer for `Task` is owned globally by `plugin-preview`, so overriding it is out of scope here). The capture→task link stays visible in the **Inbox** results box, and the `DerivedFrom` relation remains available for 2c's work chat.
-- **Companion** (free + seeded): opening any Task or Capture yields the ambient ✦ chat (Degree 0). On a Pipeline task, the work chat is **seeded** with the task's source Capture + referent + cluster-mates pulled through `DerivedFrom` (Degree 1) — the first payoff of the traceability graph.
+- **Companion** (Degree 0, free): opening any Task or Capture yields the ambient ✦ chat — no sensemaking code; it's auto-provisioned for any object. **Degree 1** (seeding the work chat with the task's source Capture + referent through `DerivedFrom`) is **deferred to 2c**: the plan-time spike found the only sensemaking-side seam is a fragile ~150-line duplication of `plugin-assistant`'s companion-chat provisioner, so seeding is built properly with 2c's chat work instead.
 
 ## 7. The migration (Result → Task) — the one real lift
 
@@ -75,7 +75,7 @@ Retire `Result`; retarget `DerivedFrom`; rewrite the `CreateResult` operation to
 
 ## 9. Open decisions to confirm at plan time
 
-1. **Degree-1 seeding mechanism.** Does the companion chat accept seeded context per-object, or do generic assistant tools already let the model walk `DerivedFrom`? Named fallback: slip Degree 1 to 2c (2b still ships the free Degree 0 companion).
+1. **Degree-1 seeding mechanism.** *Resolved at plan time → deferred to 2c.* The spike found no clean sensemaking-side seam (no object-context annotation the provisioner honors; the surface slot renders one candidate; the only path is duplicating ~150 lines of `plugin-assistant`'s deck-watching provisioner). 2b ships the free Degree 0 companion; Degree 1 lands with 2c's chat work.
 2. **Column labels.** Relabel the `status` single-select option titles to "To work / Working / Done" (mockup), or accept the stock "Todo / In Progress / Done".
 3. **Pipeline board bootstrap.** Where/when the single items-variant Kanban is created — at space init, on first triage, or under a Workbench root — and how the nav entry finds it.
 4. **Pipeline nav gating.** Does the Pipeline nav entry gate on ≥1 task (mirroring the Inbox gating on ≥1 capture), or always show?
@@ -91,4 +91,4 @@ Retire `Result`; retarget `DerivedFrom`; rewrite the `CreateResult` operation to
 - **Clusters empty and return.** When I dismiss the last remaining capture under a referent, then that cluster disappears from the Inbox; when a new capture later arrives on the same referent, then the cluster reappears showing only the new capture.
 - **Restore.** When I restore a dismissed capture, then it returns to the Inbox; a capture I never dismissed never returns on its own.
 - **Work a task.** When I move a task to the final column, then it shows as done there, and the capture it came from (if still in the Inbox) is unaffected.
-- **Ambient + seeded AI.** When I open a Pipeline task, then a companion chat is available; and it opens already aware of the task's source capture and referent.
+- **Ambient AI (Degree 0).** When I open a Pipeline task, then a companion chat is available. (Degree 1 — the chat opening already aware of the task's source capture and referent — is deferred to 2c.)
