@@ -174,6 +174,8 @@ component Pipeline
     (title + status; a bespoke provenance card is deferred, see Non-goals); columns derive from
     `Task.status`; dragging a card between columns sets its status. Appears in the space navigation
     only once the board exists (created lazily by the first triage).
+    Requires `plugin-kanban` to be enabled: sensemaking owns the board object but not its renderer,
+    so the nav entry renders nothing in an app that omits `plugin-kanban`.
   props:
     space: Space
 ```
