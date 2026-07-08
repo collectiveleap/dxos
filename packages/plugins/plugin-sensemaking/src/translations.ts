@@ -37,6 +37,7 @@ export const translations = [
         'no-projects.message': 'No projects to connect to',
         'inbox.dismiss.label': 'Dismiss',
         'inbox.restore.label': 'Restore',
+        'inbox.ai-triage.label': '✦ AI triage',
         'inbox.show-dismissed.label': 'Show dismissed',
         'pipeline.label': 'Pipeline',
       },
