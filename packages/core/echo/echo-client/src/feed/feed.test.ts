@@ -213,6 +213,7 @@ describe('Feed', () => {
       const calledOnce = called.waitForCount(1);
       const unsubscribe = queryResult.subscribe(() => called.emit(), { fire: true });
 
+      // The initial event is deferred until the async index results arrive (no empty snapshot).
       yield* Effect.promise(() => calledOnce);
       expect(queryResult.results).toHaveLength(2);
       expect(queryResult.results.map((person) => person.name).sort()).toEqual(['alice', 'bob']);
@@ -431,20 +432,20 @@ describe('Feed', () => {
         yield* Feed.append(traceFeed, [Obj.make(TestSchema.Person, { name: 'trace-item' })]);
       }).pipe(Effect.provide(testLayer), EffectEx.runAndForwardErrors);
 
-      const traceResult = await peer.host.queuesService.queryQueue({
+      const traceResult = await peer.host.feedService.queryFeed({
         query: {
           spaceId: db.spaceId,
-          queueIds: [traceFeed.id],
-          queuesNamespace: FeedProtocol.WellKnownNamespaces.trace,
+          feedIds: [traceFeed.id],
+          feedNamespace: FeedProtocol.WellKnownNamespaces.trace,
         },
       });
       expect(traceResult.objects?.length).toBe(1);
 
-      const dataResult = await peer.host.queuesService.queryQueue({
+      const dataResult = await peer.host.feedService.queryFeed({
         query: {
           spaceId: db.spaceId,
-          queueIds: [traceFeed.id],
-          queuesNamespace: FeedProtocol.WellKnownNamespaces.data,
+          feedIds: [traceFeed.id],
+          feedNamespace: FeedProtocol.WellKnownNamespaces.data,
         },
       });
       expect(dataResult.objects?.length).toBe(0);

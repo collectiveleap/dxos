@@ -2,12 +2,21 @@
 // Copyright 2025 DXOS.org
 //
 
+import { useAtomValue } from '@effect-atom/atom-react';
+import * as Atom from '@effect-atom/atom/Atom';
 import React, { type KeyboardEvent, type MouseEvent, forwardRef, useCallback, useMemo, useState } from 'react';
 
 import { DxAvatar } from '@dxos/lit-ui/react';
+import { type PaginationResult } from '@dxos/react-client/echo';
 import { Card, ScrollArea } from '@dxos/react-ui';
 import { composable, composableProps } from '@dxos/react-ui';
-import { Focus, Mosaic, type MosaicTileProps, useMosaicContainer } from '@dxos/react-ui-mosaic';
+import {
+  Focus,
+  Mosaic,
+  type MosaicTileProps,
+  useMosaicContainer,
+  useVirtualizerPagination,
+} from '@dxos/react-ui-mosaic';
 import { type Message } from '@dxos/types';
 
 import { useGmailTags } from '#hooks';
@@ -36,28 +45,38 @@ export type MessageStackActionHandler = (action: MessageStackAction) => void;
  */
 export type MessageStackTag = { id: string; label: string; hue?: string };
 
-/**
- * Inverted index `messageId → tags`. Built by `Mailbox.buildMessageTagsIndex` in the parent
- * (MailboxArticle) so each tile can look up its tags by message id with no extra query.
- */
-export type MessageTagsIndex = Record<string, MessageStackTag[]>;
+/** Per-message tag chip atom family; each tile subscribes to just its own message's tags. */
+export type MessageTagsFamily = (messageId: string) => Atom.Atom<MessageStackTag[]>;
+
+/** Per-message starred atom family; each tile subscribes to just its own star state. */
+export type StarredFamily = (messageId: string) => Atom.Atom<boolean>;
+
+const EMPTY_TAGS_ATOM = Atom.make((): MessageStackTag[] => []);
+const NOT_STARRED_ATOM = Atom.make(() => false);
 
 export type MessageStackProps = {
   id: string;
   messages?: Message.Message[];
-  /** Per-message tag list, indexed by message id. */
-  tags?: MessageTagsIndex;
+  /** Per-message tag chip atom family; each tile subscribes to only its own message's tags. */
+  tagsAtom?: MessageTagsFamily;
   currentId?: string;
   /** IDs of selected messages (forwarded to Mosaic so `aria-selected` fires `dx-selected`). */
   selectedIds?: ReadonlySet<string>;
-  /** IDs of starred messages; drives the per-tile star toggle. */
-  starredIds?: ReadonlySet<string>;
+  /** Per-message starred atom family; each tile subscribes to only its own star state. */
+  starredAtom?: StarredFamily;
   /**
    * When true, messages are grouped into conversations by `threadId` (the email thread key) and only
    * the most recent message per conversation is displayed. Messages without a `threadId` form singleton
    * conversations.
    */
   conversations?: boolean;
+  /**
+   * When `messages` is a lazily-loaded window (see `usePagination`), drives loading more
+   * older messages as the user scrolls toward the loaded end. Accepts `usePagination`'s full
+   * result directly (its `items` field is unused here) so callers can pass it through without
+   * destructuring and re-bundling it themselves, which would defeat its referential stability.
+   */
+  pagination?: PaginationResult<unknown>;
   onAction?: MessageStackActionHandler;
 };
 
@@ -65,7 +84,10 @@ export type MessageStackProps = {
  * Card-based message stack component using mosaic layout.
  */
 export const MessageStack = composable<HTMLDivElement, MessageStackProps>(
-  ({ messages, tags, currentId, selectedIds, starredIds, conversations, onAction, ...props }, forwardedRef) => {
+  (
+    { messages, tagsAtom, currentId, selectedIds, starredAtom, conversations, pagination, onAction, ...props },
+    forwardedRef,
+  ) => {
     const [viewport, setViewport] = useState<HTMLElement | null>(null);
 
     const conversationGroups = useMemo(() => {
@@ -97,20 +119,19 @@ export const MessageStack = composable<HTMLDivElement, MessageStackProps>(
         return Array.from(conversationGroups.entries(), ([conversationId, conversationMessages]) => ({
           conversationId,
           messages: conversationMessages,
-          tags,
           // Conversations show the latest message; star reflects/toggles that message.
-          starred: starredIds?.has(conversationMessages[0]?.id),
+          starredAtom: starredAtom?.(conversationMessages[0]?.id),
           onAction,
         }));
       }
 
       return messages?.map((message) => ({
         message,
-        tags: tags?.[message.id],
-        starred: starredIds?.has(message.id),
+        tagsAtom: tagsAtom?.(message.id),
+        starredAtom: starredAtom?.(message.id),
         onAction,
       }));
-    }, [conversationGroups, messages, tags, starredIds, onAction]);
+    }, [conversationGroups, messages, tagsAtom, starredAtom, onAction]);
 
     // In conversation view, the incoming `currentId` is a message ID (set when a
     // specific message becomes selected), but the tiles are keyed by conversation ID.
@@ -176,6 +197,19 @@ export const MessageStack = composable<HTMLDivElement, MessageStackProps>(
       }
     }, []);
 
+    const getItemId = useCallback((item: any) => item.conversationId ?? item.message?.id, []);
+
+    // Requests the next (older) page once the visible range approaches the loaded end, or the
+    // previous (newer) page once it approaches the loaded start, and preserves scroll position
+    // across the resulting `items` change (see `useVirtualizerPagination`). `pagination.getNext`/
+    // `getPrevious` are single-flight and a no-op once exhausted/at the head, so triggering them
+    // on every virtualizer change while near either edge is safe.
+    const { onChange: handleVirtualizerChange } = useVirtualizerPagination({
+      items,
+      getId: getItemId,
+      pagination,
+    });
+
     return (
       <Focus.Group asChild {...composableProps(props)} onKeyDown={handleKeyDown} ref={forwardedRef}>
         <Mosaic.Container
@@ -198,6 +232,7 @@ export const MessageStack = composable<HTMLDivElement, MessageStackProps>(
                 getScrollElement={() => viewport}
                 estimateSize={() => 150}
                 gap={4}
+                onChange={handleVirtualizerChange}
               />
             </ScrollArea.Viewport>
           </ScrollArea.Root>
@@ -215,17 +250,19 @@ MessageStack.displayName = 'MessageStack';
 
 type MessageTileData = {
   message: Message.Message;
-  tags?: MessageStackTag[];
-  starred?: boolean;
+  tagsAtom?: Atom.Atom<MessageStackTag[]>;
+  starredAtom?: Atom.Atom<boolean>;
   onAction?: MessageStackActionHandler;
 };
 
 type MessageTileProps = Pick<MosaicTileProps<MessageTileData>, 'data' | 'location' | 'current'>;
 
 const MessageTile = forwardRef<HTMLDivElement, MessageTileProps>(({ data, location, current }, forwardedRef) => {
-  const { message, tags, starred, onAction } = data;
+  const { message, tagsAtom, starredAtom, onAction } = data;
   const { date, subject, snippet } = getMessageProps(message, new Date(), { compact: true });
   const { setCurrentId, setSelected } = useMosaicContainer('MessageTile');
+  const tags = useAtomValue(tagsAtom ?? EMPTY_TAGS_ATOM);
+  const starred = useAtomValue(starredAtom ?? NOT_STARRED_ATOM);
   const messageTags = useGmailTags(tags);
 
   // Click / Enter commit both current and selection. Arrow keys only move
@@ -295,8 +332,7 @@ MessageTile.displayName = 'MessageTile';
 type ConversationTileData = {
   conversationId: string;
   messages: Message.Message[];
-  tags?: MessageTagsIndex;
-  starred?: boolean;
+  starredAtom?: Atom.Atom<boolean>;
   onAction?: MessageStackActionHandler;
 };
 
@@ -304,8 +340,9 @@ type ConversationTileProps = Pick<MosaicTileProps<ConversationTileData>, 'data' 
 
 const ConversationTile = forwardRef<HTMLDivElement, ConversationTileProps>(
   ({ data, location, current }, forwardedRef) => {
-    const { conversationId, messages, starred, onAction } = data;
+    const { conversationId, messages, starredAtom, onAction } = data;
     const latest = messages[0];
+    const starred = useAtomValue(starredAtom ?? NOT_STARRED_ATOM);
     const { subject } = getMessageProps(latest, new Date());
     const { setCurrentId, setSelected } = useMosaicContainer('ConversationTile');
 

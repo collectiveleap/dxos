@@ -6,15 +6,17 @@
 
 import type * as EffectArray from 'effect/Array';
 import type * as Schema from 'effect/Schema';
+import type * as EffectTypes from 'effect/Types';
 
 import { type QueryAST } from '@dxos/echo-protocol';
-import { type URI } from '@dxos/keys';
+import { EID, type URI } from '@dxos/keys';
 
 import type * as Collection from './Collection';
 import * as Database from './Database';
 import type * as Dataset from './Dataset';
-import * as Feed from './Feed';
+import type * as Feed from './Feed';
 import * as Filter from './Filter';
+import type * as GroupKey from './GroupKey';
 import * as internal from './internal';
 import * as Obj from './Obj';
 import type * as Order from './Order';
@@ -44,6 +46,23 @@ type ReferenceTraversalTarget<P> = P extends Ref.Unknown
     : RefArrayElement<P> extends Ref.Unknown
       ? Ref.Target<RefArrayElement<P>>
       : never;
+
+/**
+ * One group of query results, produced by {@link Query.groupBy}.
+ * `K` is the group's key (an object of the properties grouped by); `T` is the element type.
+ */
+export interface Group<K, T> {
+  readonly key: K;
+
+  /**
+   * Number of results in this group in the source result set.
+   * May exceed `values.length` while some results have not hydrated locally.
+   */
+  // TODO(dmaretskyi): Reserve room for future aggregations (sum/min/max/avg) as a sibling field.
+  readonly count: number;
+
+  readonly values: T[];
+}
 
 // TODO(burdon): Narrow T to Entity.Unknown?
 export interface Query<T> {
@@ -137,11 +156,40 @@ export interface Query<T> {
   'orderBy'(...order: EffectArray.NonEmptyArray<Order.Order<T>>): Query<T>;
 
   /**
+   * Group the query results by one or more scalar property values.
+   *
+   * Groups are ordered by the first occurrence of their key in the incoming result stream —
+   * a preceding `orderBy` therefore controls group order too. For example, to get message
+   * threads ordered by their most recent message:
+   *
+   * ```ts
+   * Query.type(Message)
+   *   .orderBy(Order.property('created', 'desc'))
+   *   .groupBy(GroupKey.property('threadId'));
+   * ```
+   *
+   * Must be the last data-selecting clause in the chain — only `from`/`options` may follow.
+   * @param keys - Keys to group the results by.
+   * @returns Query for the grouped results.
+   */
+  'groupBy'<const K extends GroupKey.GroupKey<keyof T>[]>(
+    ...keys: K
+  ): Query<Group<EffectTypes.Simplify<Pick<T, GroupKey.Property<K[number]>>>, T>>;
+
+  /**
    * Limit the number of results.
    * @param limit - Maximum number of results to return.
    * @returns Query for the limited results.
    */
   'limit'(limit: number): Query<T>;
+
+  /**
+   * Skip a number of results (offset). Combined with `orderBy` and `limit`, expresses a windowed
+   * (paginated) read.
+   * @param skip - Number of leading results to skip.
+   * @returns Query for the remaining results.
+   */
+  'skip'(skip: number): Query<T>;
 
   /**
    * Query from selected databases only.
@@ -334,11 +382,27 @@ class QueryClass implements Any {
     });
   }
 
+  'groupBy'(...keys: GroupKey.Any[]): Any {
+    return new QueryClass({
+      type: 'group-by',
+      query: this.ast,
+      keys: keys.map((key) => key.ast),
+    });
+  }
+
   'limit'(limit: number): Any {
     return new QueryClass({
       type: 'limit',
       query: this.ast,
       limit,
+    });
+  }
+
+  'skip'(skip: number): Any {
+    return new QueryClass({
+      type: 'skip',
+      query: this.ast,
+      skip,
     });
   }
 
@@ -451,11 +515,13 @@ class QueryClass implements Any {
       if (typename === 'org.dxos.type.collection') {
         throw new Error('Query.from(collection) is not yet supported.');
       }
-      // Validate that the items are Feed.Feed instances.
+      // Validate that the items are feed objects. Checked by typename rather than schema instanceof
+      // to keep this module free of a runtime dependency on the Feed module (avoids an import cycle).
       for (const item of items) {
-        if (!Obj.instanceOf(Feed.Feed, item)) {
+        const itemTypename = Obj.getTypename(item as Obj.Unknown);
+        if (itemTypename !== 'org.dxos.type.feed') {
           throw new TypeError(
-            `Query.from() expects Feed objects (org.dxos.type.feed), but received an object with typename '${typename ?? 'unknown'}'.`,
+            `Query.from() expects Feed objects (org.dxos.type.feed), but received an object with typename '${itemTypename ?? 'unknown'}'.`,
           );
         }
       }
@@ -463,10 +529,11 @@ class QueryClass implements Any {
 
     const feedItems = items as Feed.Feed[];
     const feedScopes = feedItems.map((feed) => {
-      const uri = Feed.getQueueUri(feed);
+      // Inlined Feed.getFeedUri to avoid a runtime import cycle with the Feed module.
+      const uri = EID.tryParse(Obj.getURI(feed));
       if (!uri) {
         throw new TypeError(
-          `Query.from() expects persisted Feed objects with a queue URI; got feed without a space (id=${Obj.getURI(feed)}).`,
+          `Query.from() expects persisted Feed objects with a feed URI; got feed without a space (id=${Obj.getURI(feed)}).`,
         );
       }
       return { _tag: 'feed' as const, feedUri: String(uri) };

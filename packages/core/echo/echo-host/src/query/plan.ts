@@ -34,7 +34,9 @@ export namespace QueryPlan {
     | UnionStep
     | SetDifferenceStep
     | OrderStep
-    | LimitStep;
+    | LimitStep
+    | SkipStep
+    | GroupByStep;
 
   /**
    * Clear the current working set.
@@ -267,5 +269,27 @@ export namespace QueryPlan {
     _tag: 'LimitStep';
 
     limit: number;
+  };
+
+  /**
+   * Skip a number of results (offset).
+   */
+  export type SkipStep = {
+    _tag: 'SkipStep';
+
+    skip: number;
+  };
+
+  /**
+   * Group the working set by one or more scalar property values.
+   * Groups become contiguous, ordered by the first occurrence of their key in the incoming
+   * (already-ordered) working set — this lets a preceding `OrderStep` also control group order.
+   *
+   * The runtime grouping/pagination algorithms live in `./group-by` (executor-side), not here.
+   */
+  export type GroupByStep = {
+    _tag: 'GroupByStep';
+
+    keys: readonly QueryAST.GroupByKey[];
   };
 }
