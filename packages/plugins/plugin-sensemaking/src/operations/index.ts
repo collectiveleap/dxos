@@ -21,20 +21,21 @@ export * from './triage';
  * when the ref has not been resolved (mirrors `plugin-readwise`'s `sync.ts` guard, but as a recoverable
  * domain error rather than a defect).
  */
-const CreateResultHandler = SensemakingOperation.CreateResult.pipe(
-  Operation.withHandler(
-    Effect.fnUntraced(function* (input) {
-      const capture = yield* Database.load(input.capture);
-      const db = Obj.getDatabase(capture);
-      if (!db) {
-        return yield* Effect.fail(new DatabaseNotFoundError());
-      }
-      const { task } = createResult(db, capture, input.kind, input.body);
-      yield* Effect.promise(() => appendToPipeline(db, task));
-      return { task: Ref.make(task) };
-    }),
-  ),
-);
+export const CreateResultHandler: Operation.WithHandler<typeof SensemakingOperation.CreateResult> =
+  SensemakingOperation.CreateResult.pipe(
+    Operation.withHandler(
+      Effect.fnUntraced(function* (input) {
+        const capture = yield* Database.load(input.capture);
+        const db = Obj.getDatabase(capture);
+        if (!db) {
+          return yield* Effect.fail(new DatabaseNotFoundError());
+        }
+        const { task } = createResult(db, capture, input.kind, input.body);
+        yield* Effect.promise(() => appendToPipeline(db, task));
+        return { task: Ref.make(task) };
+      }),
+    ),
+  );
 
 const ConnectHandler = SensemakingOperation.Connect.pipe(
   Operation.withHandler(
@@ -51,19 +52,20 @@ const ConnectHandler = SensemakingOperation.Connect.pipe(
   ),
 );
 
-const DismissCaptureHandler = SensemakingOperation.DismissCapture.pipe(
-  Operation.withHandler(
-    Effect.fnUntraced(function* (input) {
-      const capture = yield* Database.load(input.capture);
-      const db = Obj.getDatabase(capture);
-      if (!db) {
-        return yield* Effect.fail(new DatabaseNotFoundError());
-      }
-      dismiss(db, capture, new Date().toISOString());
-      return {};
-    }),
-  ),
-);
+export const DismissCaptureHandler: Operation.WithHandler<typeof SensemakingOperation.DismissCapture> =
+  SensemakingOperation.DismissCapture.pipe(
+    Operation.withHandler(
+      Effect.fnUntraced(function* (input) {
+        const capture = yield* Database.load(input.capture);
+        const db = Obj.getDatabase(capture);
+        if (!db) {
+          return yield* Effect.fail(new DatabaseNotFoundError());
+        }
+        dismiss(db, capture, new Date().toISOString());
+        return {};
+      }),
+    ),
+  );
 
 const RestoreCaptureHandler = SensemakingOperation.RestoreCapture.pipe(
   Operation.withHandler(
