@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect';
 
 import { DatabaseSkill } from '@dxos/assistant-toolkit';
 import { Skill } from '@dxos/compute';
-import { Database, Feed, Filter, Ref, Relation } from '@dxos/echo';
+import { Database, Feed, Filter, Obj, Ref, Relation } from '@dxos/echo';
 import { TestHelpers } from '@dxos/effect/testing';
 import { AgentService } from '@dxos/functions-runtime';
 import { AssistantTestLayer } from '@dxos/functions-runtime/testing';
@@ -42,7 +42,7 @@ describe('Sensemaking triage skill', () => {
         yield* Database.flush();
         const agent = yield* AgentService.createSession({ skills: [SensemakingSkill.make(), DatabaseSkill.make()] });
         yield* agent.submitPrompt(
-          `Triage this capture and, if actionable, create a to-do. Capture: ${Ref.make(capture).dxn.toString()}. Yes, create it.`,
+          `Triage this capture and, if actionable, create a to-do. Capture: ${Obj.getURI(capture)}. Yes, create it.`,
         );
         yield* agent.waitForCompletion();
         const relations = yield* Database.query(Filter.type(DerivedFrom.DerivedFrom)).run;
