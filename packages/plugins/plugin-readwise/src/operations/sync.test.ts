@@ -54,7 +54,7 @@ describe('firstSyncSince', () => {
   test('returns an ISO timestamp DEFAULT_SYNC_WINDOW_DAYS before the given instant', ({ expect }) => {
     const now = Date.parse('2026-07-31T00:00:00.000Z');
     expect(firstSyncSince(now)).toBe(new Date(now - DEFAULT_SYNC_WINDOW_DAYS * 86_400_000).toISOString());
-    expect(firstSyncSince(now)).toBe('2026-07-01T00:00:00.000Z');
+    expect(firstSyncSince(now)).toBe('2026-07-17T00:00:00.000Z'); // 14 days before 2026-07-31.
   });
 });
 

@@ -42,4 +42,4 @@ export const CANONICAL_URL_SOURCE = 'canonical-url';
  * sync-criteria picker will let this be configured per binding; this constant is the field's
  * default until that picker exists.
  */
-export const DEFAULT_SYNC_WINDOW_DAYS = 30;
+export const DEFAULT_SYNC_WINDOW_DAYS = 14;
