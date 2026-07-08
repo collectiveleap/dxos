@@ -20,6 +20,8 @@ export class Capture extends Type.makeObject<Capture>(DXN.make('org.dxos.type.ca
     flaggedAt: Schema.String,
     note: Schema.optional(Schema.String),
     tags: Schema.optional(Schema.Array(Schema.String)),
+    /** ISO 8601 dismiss timestamp. Unset means the capture is in the Inbox; set means it has been triaged. */
+    triagedAt: Schema.optional(Schema.String),
   }).pipe(Annotation.IconAnnotation.set({ icon: 'ph--flag--regular', hue: 'amber' })),
 ) {}
 
