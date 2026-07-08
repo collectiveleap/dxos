@@ -475,3 +475,37 @@ git commit -m "docs(plugin-sensemaking): PLUGIN.mdl for Increment 2c (AI triage 
 **Placeholder scan:** none — every code step carries real code; instructions/prompts are final copy; the two `Plan-time note`s are bounded checks with in-line fallbacks.
 
 **Type consistency:** `SENSEMAKING_SKILL_KEY` consistent across keys.ts/skill/annotation/button; `RunPromptInNewChat` input shape (`{ db, objects, skills?, instructions }`) consistent in T3/T4; `DerivedFrom` reverse query (`Filter.id(task.id).sourceOf(DerivedFrom)` → `Relation.getTarget` → `capture.referent?.target`) consistent with the 2b forward query.
+
+---
+
+## Addendum — Increment 2c.1: capture-plank + side-by-side triage companion
+
+**Why:** in-app testing of Task 3 showed `✦ AI triage` (via `RunPromptInNewChat`) opens the chat as its own plank and **navigates away from the capture** — the user loses the capture's context. The intended flow is the capture visible with the triage chat as a **side-panel companion**. Companions attach to a primary plank, but a `Capture` currently can't be a plank (no graph node, no article surface). These two tasks make a `Capture` openable and rewire the button to open it + its seeded triage companion. Also delivers the backlog "zoom into a single capture" view.
+
+**Mechanism (verified):** companions render beside a primary plank via the deck's `assistant-chat` companion variant; `LayoutOperation.UpdateCompanion({ subject: linkedSegment('assistant-chat') })` opens the companion pane for the attended plank; the provisioner calls `EnsureCompanionChat({ companionTo })` to materialise the chat; the triage skill auto-binds because `Capture` carries `SkillsAnnotation`. A pending prompt is consumed by `ChatArticle` keyed on `attendableId` — which for a companion equals the **primary plank's path** (the capture's path), NOT the chat's path.
+
+### Task 7: Make a `Capture` openable as a plank (single-capture view)
+
+**Files:** Create `src/paths.ts` (or add to constants); Modify `src/capabilities/app-graph-builder.ts`, `src/capabilities/react-surface.tsx`; Create `src/containers/CaptureArticle/CaptureArticle.tsx` (thin single-capture view). Test: graph node + surface resolve.
+
+- [ ] **Path helper.** Add `getCapturePath(spaceId, captureId)` via `Paths.createTypeSectionPaths(Capture.Capture, { groupId: Paths.GroupSegments.content })` (mirror how other plugins derive object paths). Export it.
+- [ ] **Graph nodes per capture.** Add a `GraphBuilder.createExtension` (contributed alongside the existing extensions) whose `connector` lists one `Node.make({ id: getCapturePath(space.db.spaceId, capture.id), type: <capture node type>, data: capture, properties: { label: <source/referent label>, icon: 'ph--flag--regular', space } })` per live (`!triagedAt`) capture, as **children of the Inbox node** so they're navigable. (If navtree clutter proves undesirable in-app, revisit — but children-of-Inbox matches the "navigate captures" backlog intent.)
+- [ ] **Single-capture Article surface.** In `react-surface.tsx` add `Surface.create({ id: 'sensemakingCapture', filter: AppSurface.object(AppSurface.Article, Capture.Capture), component: ({ data }) => <CaptureArticle capture={data.subject} space={getSpace(data.subject)} /> })`. `CaptureArticle` renders the single capture — reuse the existing `CaptureRow` (source card + results + `+ result`/dismiss controls) inside a `Panel.Root`/article wrapper so the capture is fully visible as a plank.
+- [ ] **Test + verify:** a focused test that the connector yields a node whose `data` is the capture and whose id is `getCapturePath(...)`; build/lint green; then in-app confirm a capture opens as its own plank and its ✦ companion tab is available (skill-bound).
+- [ ] Commit: `feat(plugin-sensemaking): open a Capture as a single-capture plank`.
+
+### Task 8: Rewire `✦ AI triage` to open the capture plank + seeded companion
+
+**Files:** Modify `package.json` (add `@dxos/plugin-assistant`, `@dxos/react-ui-attention` if not present), `src/types/SensemakingOperation.ts` (+`OpenAiTriage`), `src/operations/index.ts` (+handler), `src/containers/Inbox/CaptureRow.tsx` (button invokes the new op instead of `RunPromptInNewChat`).
+
+- [ ] **New op `SensemakingOperation.OpenAiTriage`** (input `{ capture: Ref<Capture> }`). Handler orchestration:
+  1. `const { chat } = yield* Operation.invoke(AssistantOperation.EnsureCompanionChat, { db, companionTo: capture })`.
+  2. Seed the proposal prompt keyed by the **capture's plank path** (its companion `attendableId`): `yield* Capabilities.updateAtomValue(AssistantCapabilities.State, (s) => ({ ...s, pendingPrompts: { ...s.pendingPrompts, [getCapturePath(db.spaceId, capture.id)]: '<the proposal prompt from Task 3>' } }))`.
+  3. `yield* Operation.invoke(LayoutOperation.Open, { subject: [getCapturePath(db.spaceId, capture.id)] })` — capture becomes the primary plank.
+  4. `yield* Operation.invoke(LayoutOperation.UpdateCompanion, { subject: linkedSegment(ASSISTANT_COMPANION_VARIANT) })` — opens the assistant companion beside it.
+  The triage skill auto-binds via `Capture`'s `SkillsAnnotation` (no explicit skill bind needed); `ChatArticle` consumes the pending prompt (now keyed correctly) and auto-sends the proposal.
+- [ ] **Rewire the button:** `CaptureRow.tsx`'s `aiTriage` invokes `SensemakingOperation.OpenAiTriage` `{ capture: Ref.make(capture) }` instead of `RunPromptInNewChat`. Drop the now-unused `RoutineOperation`/`SENSEMAKING_SKILL_KEY` imports there if they become unused (skill binds via annotation now).
+- [ ] **Verify in-app (the whole point):** click `✦ AI triage` → the capture opens as a plank on the left, the triage chat opens as a companion on the right, and the proposal auto-appears — the capture stays visible. Screenshot for the user.
+- [ ] Commit: `feat(plugin-sensemaking): ✦ AI triage opens the capture beside a seeded triage companion`.
+
+**Deps note:** `@dxos/plugin-assistant` (EnsureCompanionChat, AssistantCapabilities.State, AssistantOperation, ASSISTANT_COMPANION_VARIANT) and `@dxos/react-ui-attention` (linkedSegment) are new deps; `LayoutOperation` is already in `@dxos/app-toolkit`. No cycle (plugin-assistant does not depend on plugin-sensemaking).
