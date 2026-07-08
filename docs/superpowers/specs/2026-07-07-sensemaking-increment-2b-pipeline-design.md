@@ -60,7 +60,7 @@ The blocker from the backlog, resolved:
 ## 6. Surfaces & journey
 
 - **Inbox** (existing surface, extended): each capture gains a **dismiss** control; its results box now lists the capture's **Tasks** (resolved via `DerivedFrom`), each with the ✓ to-do / ? question icon from `DerivedFrom.kind`; `+ result` mints Tasks (to-do/question) or a connect relation.
-- **Pipeline** (new nav entry under **Workbench**): the items-variant Kanban, rendered with `plugin-kanban`'s board components. Cards are Tasks; columns derive from `Task.status`; a card shows its kind icon and a `↳ from <source> · <referent>` provenance line (walked `Task → DerivedFrom → Capture → referent`); dragging a card between columns sets `Task.status`. Column labels follow the mockup (**To work / Working / Done**).
+- **Pipeline** (new nav entry under **Workbench**): the items-variant Kanban, rendered with `plugin-kanban`'s board components. Cards are Tasks; columns derive from `Task.status` (stock labels **Todo / In Progress / Done** — the mockup's "To work / Working / Done" wording would require forking the Task schema, so it's a deferred nicety); dragging a card between columns sets `Task.status`. The card uses the **default Task card** (title + status): a bespoke card with the kind icon and a `↳ from <source> · <referent>` provenance line is **deferred** (a `CardContent` renderer for `Task` is owned globally by `plugin-preview`, so overriding it is out of scope here). The capture→task link stays visible in the **Inbox** results box, and the `DerivedFrom` relation remains available for 2c's work chat.
 - **Companion** (free + seeded): opening any Task or Capture yields the ambient ✦ chat (Degree 0). On a Pipeline task, the work chat is **seeded** with the task's source Capture + referent + cluster-mates pulled through `DerivedFrom` (Degree 1) — the first payoff of the traceability graph.
 
 ## 7. The migration (Result → Task) — the one real lift
@@ -83,8 +83,8 @@ Retire `Result`; retarget `DerivedFrom`; rewrite the `CreateResult` operation to
 
 ## 10. Acceptance (behavior-level)
 
-- **Triage a to-do.** Given a flagged capture, when I triage it into a to-do, then a card for it appears in the Pipeline's first column, and opening that card shows what it came from.
-- **Triage a question.** Same, distinguishable by its question marker, in the same first column.
+- **Triage a to-do.** Given a flagged capture, when I triage it into a to-do, then a card for it appears in the Pipeline's first column, and the capture's results box in the Inbox lists the task it produced.
+- **Triage a question.** Same, in the same first column; the question flavor is recorded on the traceability relation and shown in the Inbox results box.
 - **Connect is not board work.** When I connect a capture to a project, then nothing new appears on the Pipeline (the connection is a relation).
 - **Dismiss frees the Inbox.** When I dismiss a capture, then it leaves the Inbox, and any tasks it produced remain on the Pipeline in their current column.
 - **Dismiss an untriaged capture.** When I dismiss a capture that produced nothing, then it leaves the Inbox and no task is created.
