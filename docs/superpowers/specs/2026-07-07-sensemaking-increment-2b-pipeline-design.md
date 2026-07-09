@@ -21,26 +21,26 @@ All paths are manual, **plus** the ambient AI companion that is already free on 
 
 One primitive recurs at every stage: **select a unit → produce artifacts from it → by hand first, AI-in-a-chat later.** It has two bindings:
 
-| Binding | Unit | Artifacts | Surface | Manual (2b) | AI (later) |
-|---|---|---|---|---|---|
-| **Triage** | a Capture | Tasks + connections | Inbox card | `+ result` | seeded proposal + learning loop (2c) |
-| **Work** | a Task | the worked output | Pipeline card | you do it, move the card | ambient chat (Degree 0, 2b); seeded work chat (Degree 1 → 2c) |
+| Binding    | Unit      | Artifacts           | Surface       | Manual (2b)              | AI (later)                                                    |
+| ---------- | --------- | ------------------- | ------------- | ------------------------ | ------------------------------------------------------------- |
+| **Triage** | a Capture | Tasks + connections | Inbox card    | `+ result`               | seeded proposal + learning loop (2c)                          |
+| **Work**   | a Task    | the worked output   | Pipeline card | you do it, move the card | ambient chat (Degree 0, 2b); seeded work chat (Degree 1 → 2c) |
 
-The **same ambient companion chat** is the shared surface at both levels (§3, §6). 2b builds the two *manual* paths and the *free/seeded* AI; 2c teaches the companion to **propose and learn**. We **name** the spine here but do **not** abstract it in code yet — only manual instances exist, and 2c's AI binding is the second concrete instance that will reveal the real seam. Abstract when there are two, not one.
+The **same ambient companion chat** is the shared surface at both levels (§3, §6). 2b builds the two _manual_ paths and the _free/seeded_ AI; 2c teaches the companion to **propose and learn**. We **name** the spine here but do **not** abstract it in code yet — only manual instances exist, and 2c's AI binding is the second concrete instance that will reveal the real seam. Abstract when there are two, not one.
 
 ## 3. Reuse stance — sensemaking builds nothing generic
 
-The Pipeline and its AI are assembled from primitives Composer already has. Sensemaking is *one instance* of space-wide task work, not the owner of a board.
+The Pipeline and its AI are assembled from primitives Composer already has. Sensemaking is _one instance_ of space-wide task work, not the owner of a board.
 
-- **Tasks are space-wide.** `org.dxos.type.task` ([`packages/sdk/types/src/types/Task.ts:19`](../../../packages/sdk/types/src/types/Task.ts)) — `title · status(todo/in-progress/done) · priority · assigned · estimate · description · project`. `plugin-table` defaults a Task table per space; `plugin-linear`/`plugin-trello` sync issues *into ECHO as a Task*. Its `status` single-select **is** the board pivot. Triage mints these.
-- **The board is generic.** `plugin-kanban`'s **items-variant** ([`Kanban.ts:55`](../../../packages/plugins/plugin-kanban/src/types/Kanban.ts)) owns its cards as an explicit `spec.items: Ref<Unknown>[]`, pivoting on a property path. It exists *for* sync integrations. The Pipeline is `Kanban.makeItems({ name, pivotField: 'status' })`; triage **appends** the new Task's ref — the exact move `plugin-trello` makes at [`sync.ts:212`](../../../packages/plugins/plugin-trello/src/operations/sync.ts). No query-filter, no marker on the generic Task.
+- **Tasks are space-wide.** `org.dxos.type.task` ([`packages/sdk/types/src/types/Task.ts:19`](../../../packages/sdk/types/src/types/Task.ts)) — `title · status(todo/in-progress/done) · priority · assigned · estimate · description · project`. `plugin-table` defaults a Task table per space; `plugin-linear`/`plugin-trello` sync issues _into ECHO as a Task_. Its `status` single-select **is** the board pivot. Triage mints these.
+- **The board is generic.** `plugin-kanban`'s **items-variant** ([`Kanban.ts:55`](../../../packages/plugins/plugin-kanban/src/types/Kanban.ts)) owns its cards as an explicit `spec.items: Ref<Unknown>[]`, pivoting on a property path. It exists _for_ sync integrations. The Pipeline is `Kanban.makeItems({ name, pivotField: 'status' })`; triage **appends** the new Task's ref — the exact move `plugin-trello` makes at [`sync.ts:212`](../../../packages/plugins/plugin-trello/src/operations/sync.ts). No query-filter, no marker on the generic Task.
 - **The companion chat is universal and free.** The `companionChat` graph extension matches `whenNonChatObject` ([`app-graph-builder.ts:135`](../../../packages/plugins/plugin-assistant/src/capabilities/app-graph-builder.ts)); a chat is auto-provisioned for any open plank via `Chat.CompanionTo`. Opening a Task or Capture already yields a ✦ chat with zero sensemaking code.
 
 **Sensemaking owns only:** the `Capture` envelope, the `DerivedFrom`/`ConnectedTo` relations, the Inbox surface, the triage operations, and the Pipeline board's bootstrap + card renderer.
 
 ## 4. Data model (deltas from Increment 1)
 
-- **`Capture`** — add `triagedAt?: string`. A capture is *in the Inbox* iff this is unset. (Everything else — `source`, `referent?`, `flaggedAt`, `note?`, `tags?` — unchanged.)
+- **`Capture`** — add `triagedAt?: string`. A capture is _in the Inbox_ iff this is unset. (Everything else — `source`, `referent?`, `flaggedAt`, `note?`, `tags?` — unchanged.)
 - **`Result`** — **retired** (`org.dxos.type.result` deleted). Mapping: `body → Task.title`, `kind → DerivedFrom.kind`.
 - **`Task`** — reuse `org.dxos.type.task`. Triage creates one with `status: 'todo'` and the body as `title`. Space-wide; also appears in the space Task table.
 - **`DerivedFrom`** — retarget `source: Result → Task`; add payload `kind: 'todo' | 'question'` (the flavor the retired `Result.kind` carried). Target stays `Capture`. This is the traceability edge the Pipeline card reads for provenance and icon.
@@ -52,7 +52,7 @@ The Pipeline and its AI are assembled from primitives Composer already has. Sens
 The blocker from the backlog, resolved:
 
 - **Explicit dismiss** (processing ≠ producing results). A dedicated "dismiss / triaged" gesture clears a capture from the Inbox, independent of whether it produced any results.
-- **Unit = the capture.** The cluster/document is *derived*: it disappears when its last un-dismissed capture is dismissed, and reappears if a new capture later lands on the same referent (showing only the new one). No separate document-level state.
+- **Unit = the capture.** The cluster/document is _derived_: it disappears when its last un-dismissed capture is dismissed, and reappears if a new capture later lands on the same referent (showing only the new one). No separate document-level state.
 - **Dismiss is allowed on an untriaged capture** — "I looked, nothing here" is a valid outcome and needs no fake result.
 - **Reversible, no auto-return** — a dismissed capture can be restored (undo + a "show dismissed" affordance), but never returns on its own.
 - **Results outlive dismissal** — dismissing a capture never touches its Tasks or their board position. That decoupling is the whole point of the stance.
@@ -75,7 +75,7 @@ Retire `Result`; retarget `DerivedFrom`; rewrite the `CreateResult` operation to
 
 ## 9. Open decisions to confirm at plan time
 
-1. **Degree-1 seeding mechanism.** *Resolved at plan time → deferred to 2c.* The spike found no clean sensemaking-side seam (no object-context annotation the provisioner honors; the surface slot renders one candidate; the only path is duplicating ~150 lines of `plugin-assistant`'s deck-watching provisioner). 2b ships the free Degree 0 companion; Degree 1 lands with 2c's chat work.
+1. **Degree-1 seeding mechanism.** _Resolved at plan time → deferred to 2c._ The spike found no clean sensemaking-side seam (no object-context annotation the provisioner honors; the surface slot renders one candidate; the only path is duplicating ~150 lines of `plugin-assistant`'s deck-watching provisioner). 2b ships the free Degree 0 companion; Degree 1 lands with 2c's chat work.
 2. **Column labels.** Relabel the `status` single-select option titles to "To work / Working / Done" (mockup), or accept the stock "Todo / In Progress / Done".
 3. **Pipeline board bootstrap.** Where/when the single items-variant Kanban is created — at space init, on first triage, or under a Workbench root — and how the nav entry finds it.
 4. **Pipeline nav gating.** Does the Pipeline nav entry gate on ≥1 task (mirroring the Inbox gating on ≥1 capture), or always show?

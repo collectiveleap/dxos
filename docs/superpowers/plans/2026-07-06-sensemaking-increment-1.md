@@ -26,6 +26,7 @@
 ## File Structure
 
 **New package `packages/plugins/plugin-sensemaking/`:**
+
 - `package.json`, `moon.yml`, `tsconfig.json`, `dx.config.ts` — scaffold (mirror plugin-readwise).
 - `src/index.ts` — top barrel (`export * from './meta'` + constants).
 - `src/meta.ts` — `Plugin.getMetaFromConfig(config)`.
@@ -40,11 +41,13 @@
 - `src/SensemakingPlugin.test.ts` — smoke test.
 
 **Modified `packages/plugins/plugin-readwise/`:**
+
 - `package.json` — add `@dxos/plugin-sensemaking: workspace:*`; `tsconfig.json` — add its project reference.
 - `src/operations/capture.ts` (+ `capture.test.ts`) — after capturing highlights, upsert one `Capture` per `Highlight`.
 - `src/containers/ReadwiseContainer/ReadwiseContainer.tsx` — shrink to connect/sync/status.
 
 **Modified `packages/apps/composer-app/`:**
+
 - `src/plugin-defs.tsx` — import, default-id list, instantiation (its own `chore(composer-app):` commit).
 
 ---
@@ -52,10 +55,12 @@
 ## Task 1: Scaffold the plugin + smoke test (walking skeleton)
 
 **Files:**
+
 - Create: the scaffold files above (`package.json`, `moon.yml`, `tsconfig.json`, `dx.config.ts`, `src/index.ts`, `src/meta.ts`, `src/plugin.ts`, `src/constants.ts`, `src/translations.ts`, `src/SensemakingPlugin.tsx`, `src/types/index.ts`, `src/types/Capture.ts`, `src/capabilities/index.ts`).
 - Test: `src/SensemakingPlugin.test.ts`.
 
 **Interfaces:**
+
 - Produces: `SensemakingPlugin` (from `#plugin`), `meta` (`meta.profile.key === 'org.dxos.plugin.sensemaking'`), `Capture.Capture` type (defined here so the schema module has something to register; fleshed out in Task 2).
 
 - [ ] **Step 1: Scaffold the package boilerplate.** Copy `packages/plugins/plugin-readwise/{package.json, moon.yml, tsconfig.json, dx.config.ts}` and swap `readwise`→`sensemaking` throughout, with these deltas:
@@ -67,6 +72,7 @@
 - [ ] **Step 2: Write the leaf source files.**
 
 `src/meta.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -80,6 +86,7 @@ export const meta = Plugin.getMetaFromConfig(config);
 ```
 
 `src/constants.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -95,6 +102,7 @@ export const INBOX_NODE_DATA = `${meta.profile.key}.inbox-view` as const;
 ```
 
 `src/index.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -105,6 +113,7 @@ export * from './meta';
 ```
 
 `src/plugin.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -114,6 +123,7 @@ export { SensemakingPlugin, default } from './SensemakingPlugin';
 ```
 
 `src/types/index.ts` (grows in later tasks):
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -123,6 +133,7 @@ export * as Capture from './Capture';
 ```
 
 `src/capabilities/index.ts` (grows in later tasks):
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -136,6 +147,7 @@ export const ReactSurface = Capability.lazy('ReactSurface', () => import('./reac
 `src/translations.ts` — mirror plugin-readwise's shape: an `as const satisfies Resource[]` array, `'en-US'` locale, with a `[Type.getTypename(Capture.Capture)]` block (`'typename.label': 'Capture'`, `'typename.label_other': 'Captures'`) and a `[meta.profile.key]` block (`'plugin.name': 'Sensemaking'`, `'inbox.label': 'Inbox'`). Import `Type` from `@dxos/echo` and `Capture` from `#types`.
 
 - [ ] **Step 3: Write a minimal `Capture` type** (fleshed out in Task 2, but the schema module needs a real type now). `src/types/Capture.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -166,9 +178,11 @@ export class Capture extends Type.makeObject<Capture>(DXN.make('org.dxos.type.ca
 export const make = (props: Obj.MakeProps<typeof Capture>): Capture => Obj.make(Capture, props);
 export const instanceOf = (value: unknown): value is Capture => Obj.instanceOf(Capture, value);
 ```
+
 (No `LabelAnnotation` — a capture has no name; keep the import out if unused.)
 
 - [ ] **Step 4: Write `SensemakingPlugin.tsx`** with only the schema + translations modules for now:
+
 ```tsx
 //
 // Copyright 2026 DXOS.org
@@ -191,6 +205,7 @@ export default SensemakingPlugin;
 ```
 
 - [ ] **Step 5: Write the smoke test** `src/SensemakingPlugin.test.ts` (mirror plugin-readwise's `ReadwisePlugin.test.ts`):
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -224,6 +239,7 @@ describe('SensemakingPlugin', () => {
 - [ ] **Step 7: Install + build + test.** Run `pnpm install` (the new workspace package), then `moon run plugin-sensemaking:build` (expect 0 errors), `moon run plugin-sensemaking:test -- src/SensemakingPlugin.test.ts` (expect PASS), `moon run plugin-sensemaking:lint`.
 
 - [ ] **Step 8: Commit.**
+
 ```bash
 git add packages/plugins/plugin-sensemaking pnpm-lock.yaml
 git commit -m "feat(plugin-sensemaking): scaffold plugin + Capture schema + smoke test"
@@ -237,13 +253,16 @@ git commit -m "chore(composer-app): register plugin-sensemaking"
 ## Task 2: `Result` type
 
 **Files:**
+
 - Create: `src/types/Result.ts`, `src/types/Result.test.ts`.
 - Modify: `src/types/index.ts` (add `export * as Result from './Result';`), `src/SensemakingPlugin.tsx` (add `Result.Result` to the schema array), `src/translations.ts` (add a `Result` typename block).
 
 **Interfaces:**
+
 - Produces: `Result.Result` (fields `kind: 'todo' | 'question'`, `body: string`), `Result.make`, `Result.instanceOf`, `Result.Kind` (the literal union).
 
 - [ ] **Step 1: Write the failing test** `src/types/Result.test.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -268,6 +287,7 @@ describe('Result', () => {
 - [ ] **Step 2: Run it — expect FAIL** (`Cannot find module './Result'`). `moon run plugin-sensemaking:test -- src/types/Result.test.ts`.
 
 - [ ] **Step 3: Implement** `src/types/Result.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -309,13 +329,16 @@ export const instanceOf = (value: unknown): value is Result => Obj.instanceOf(Re
 ## Task 3: The `DerivedFrom` and `ConnectedTo` relations
 
 **Files:**
+
 - Create: `src/types/DerivedFrom.ts`, `src/types/ConnectedTo.ts`, `src/types/relations.test.ts`.
 - Modify: `src/types/index.ts`, `src/SensemakingPlugin.tsx` (register both in the schema array).
 
 **Interfaces:**
+
 - Produces: `DerivedFrom.DerivedFrom` (relation: source=`Result`, target=`Capture`) + `DerivedFrom.make`; `ConnectedTo.ConnectedTo` (relation: source=`Capture`, target=`Obj.Unknown`) + `ConnectedTo.make`. Both created via `Relation.make(Type, { [Relation.Source], [Relation.Target] })` and persisted with `db.add(...)`; queried via `Query.select(Filter.id(x)).targetOf(...).source()`.
 
 - [ ] **Step 1: Write the failing test** `src/types/relations.test.ts` (exercises create + reverse-query against a real in-memory space):
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -348,11 +371,13 @@ describe('sensemaking relations', () => {
   });
 });
 ```
+
 > Note to implementer: confirm the exact `EchoTestBuilder`/`createDatabase` import + `.query(...).run()` result shape against a sibling relation test (e.g. grep `plugin-inbox` / `@dxos/echo-db` tests for `targetOf`); adjust the harness call to match, keeping the assertion (a Result is reachable from its Capture via the relation). The `source: undefined` placeholder is only to satisfy the required field in this isolated relation test — real captures always carry a source (Task 5).
 
 - [ ] **Step 2: Run it — expect FAIL** (missing modules).
 
 - [ ] **Step 3: Implement** `src/types/DerivedFrom.ts` (mirror `plugin-inbox/src/types/ExtractedFrom.ts` exactly):
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -377,6 +402,7 @@ export const make = (props: Relation.MakeProps<typeof DerivedFrom>) => Relation.
 ```
 
 `src/types/ConnectedTo.ts`:
+
 ```ts
 //
 // Copyright 2026 DXOS.org
@@ -413,10 +439,12 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 4: Triage operations (create result / connect)
 
 **Files:**
+
 - Create: `src/types/SensemakingOperation.ts`, `src/capabilities/operation-handler.ts`, `src/operations/index.ts`, `src/operations/triage.test.ts`.
 - Modify: `src/types/index.ts`, `src/capabilities/index.ts` (add lazy `OperationHandler`), `src/SensemakingPlugin.tsx` (add `AppPlugin.addOperationHandlerModule({ activate: OperationHandler })`), `moon.yml` (add the `src/operations/index.ts` entry point if not present).
 
 **Interfaces:**
+
 - Produces: `SensemakingOperation.CreateResult({ capture: Ref<Capture>, kind, body }) → { result }` — creates a `Result` + a `DerivedFrom` relation to the capture. `SensemakingOperation.Connect({ capture: Ref<Capture>, target: Ref<Obj.Unknown> }) → { relation }` — creates a `ConnectedTo` relation. Handlers persist via `db.add(...)`.
 
 - [ ] **Step 1: Define the operations** `src/types/SensemakingOperation.ts` — mirror `plugin-readwise/src/types/ReadwiseOperation.ts` (read it for the exact `Operation.make`/schema shape). Two operations: `CreateResult` (input `{ capture: Ref.Ref(Capture.Capture), kind: Result.Kind, body: Schema.String }`, output `{ result: Ref.Ref(Result.Result) }`), `Connect` (input `{ capture: Ref.Ref(Capture.Capture), target: Ref.Ref(Obj.Unknown) }`, output `{ relation: ... }`).
@@ -438,9 +466,11 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 5: Readwise feeder — one Capture per Highlight
 
 **Files:**
+
 - Modify: `packages/plugins/plugin-readwise/package.json` (add `@dxos/plugin-sensemaking: workspace:*`) + `tsconfig.json` (project reference); `packages/plugins/plugin-readwise/src/operations/capture.ts`; `packages/plugins/plugin-readwise/src/constants.ts` (a `CAPTURE_SOURCE` foreign-key constant); `src/operations/capture.test.ts`.
 
 **Interfaces:**
+
 - Consumes: `Capture.make` / `Capture.Capture` from `@dxos/plugin-sensemaking` (import the type namespace).
 - Produces: after `captureHighlights`, for each captured `Highlight` there is exactly one `Capture` whose `source` refs the Highlight and whose `referent` refs the Highlight's source `Bookmark`. Idempotent (re-sync creates no duplicate captures).
 
@@ -450,7 +480,8 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 
 - [ ] **Step 3: Run — expect FAIL.**
 
-- [ ] **Step 4: Implement.** In `capture.ts`, add a `CAPTURE_SOURCE = 'readwise-capture'` foreign-key constant and an `upsertCapture(db, highlight, bookmark)` mirroring `upsertHighlight`'s idempotent pattern (reference §6): `findByForeignId(db, Capture.Capture, highlight.readwiseId)`; on miss `db.add(Capture.make({ [Obj.Meta]: { keys: [{ source: CAPTURE_SOURCE, id: highlight.readwiseId }] }, source: Ref.make(highlightObject), referent: Ref.make(bookmarkObject), flaggedAt: highlight.updated }))`. Call it in `captureHighlights` right after the Highlight is upserted (so the Highlight + Bookmark objects exist to ref). Fold capture create/update into the returned counts if desired, or leave counts as-is (highlights only) — the test asserts capture *count*, not the returned tally.
+- [ ] **Step 4: Implement.** In `capture.ts`, add a `CAPTURE_SOURCE = 'readwise-capture'` foreign-key constant and an `upsertCapture(db, highlight, bookmark)` mirroring `upsertHighlight`'s idempotent pattern (reference §6): `findByForeignId(db, Capture.Capture, highlight.readwiseId)`; on miss `db.add(Capture.make({ [Obj.Meta]: { keys: [{ source: CAPTURE_SOURCE, id: highlight.readwiseId }] }, source: Ref.make(highlightObject), referent: Ref.make(bookmarkObject), flaggedAt: highlight.updated }))`. Call it in `captureHighlights` right after the Highlight is upserted (so the Highlight + Bookmark objects exist to ref). Fold capture create/update into the returned counts if desired, or leave counts as-is (highlights only) — the test asserts capture _count_, not the returned tally.
+
   > `flaggedAt` uses the highlight's own `updated` timestamp (deterministic; avoids `Date.now()` which is unavailable/nondeterministic).
 
 - [ ] **Step 5: Run the test — expect PASS.** `moon run plugin-readwise:build` (0 errors), `moon run plugin-sensemaking:build`, both `:test`, both `:lint`.
@@ -462,10 +493,12 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 6: Cluster captures by referent (pure)
 
 **Files:**
+
 - Create: `src/operations/cluster.ts`, `src/operations/cluster.test.ts` (in plugin-sensemaking).
 - Modify: `src/operations/index.ts`.
 
 **Interfaces:**
+
 - Produces: `clusterByReferent(captures: Capture[], get): Cluster[]` where `Cluster = { referent: Obj.Unknown | undefined, captures: Capture[] }`, groups shared a `referent.target.id`, ordered by each cluster's newest `flaggedAt` first (mirrors the shipped `buildSourceGroups` ordering in `plugin-readwise/src/operations/browse-query.ts`).
 
 - [ ] **Step 1: Write the failing test** `src/operations/cluster.test.ts` — given captures with `referent` refs to two Bookmarks and varied `flaggedAt`, assert (a) captures group by referent id, (b) clusters ordered newest-active first, (c) a capture with no referent forms its own group. Model the assertions on `plugin-readwise/src/operations/browse-query.test.ts`.
@@ -483,13 +516,16 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 7: The Inbox surface + navtree entry
 
 **Files:**
+
 - Create: `src/containers/Inbox/Inbox.tsx`, `src/containers/Inbox/index.ts`, `src/containers/index.ts`, `src/capabilities/react-surface.tsx`, `src/capabilities/app-graph-builder.ts`.
 - Modify: `src/capabilities/index.ts` (add lazy `AppGraphBuilder`), `src/SensemakingPlugin.tsx` (add `addSurfaceModule` + `addAppGraphModule`), `src/translations.ts` (`'inbox.label'`).
 
 **Interfaces:**
+
 - Produces: an **Inbox** navtree node per space (shown when the space has ≥1 Capture), opening the `Inbox` surface. The `Inbox` container queries all `Capture`s in the space, clusters them via `clusterByReferent`, and renders each capture's `source` natively via `<Surface.Surface type={AppSurface.CardContent} data={{ subject: capture.source.target }} limit={1} />` (this resolves to the already-registered `HighlightCard` for Readwise highlights — reference §8).
 
 - [ ] **Step 1: Implement the Inbox container** `src/containers/Inbox/Inbox.tsx` — query `Filter.type(Capture.Capture)` in the subject space, `clusterByReferent`, render each cluster with a header (the referent's title/label via `Entity.getLabel`) and each capture via the `CardContent` Surface fan-out. Model the layout on the shipped `ReadwiseContainer` (grouped sections). Import `Surface`, `AppSurface` from `@dxos/app-toolkit`/`@dxos/app-framework/ui` (match reference §8's `RelatedArticle` usage).
+
   > Rendering caveat (reference §8): the fan-out is unconditional here (like `RelatedArticle`), so `HighlightCard` renders without needing `AppAnnotation.CardAnnotation`. Do **not** gate on that annotation.
 
 - [ ] **Step 2: Register the surface** `src/capabilities/react-surface.tsx` — a `Surface.create({ id: 'sensemakingInbox', filter: <the Inbox node/view filter>, component })` opening the Inbox. Follow `plugin-readwise/src/capabilities/react-surface.tsx`; the Inbox is opened from a view node (see Step 3), so filter on the Inbox node data/type (mirror how a non-object view surface is filtered — grep a plugin that surfaces a virtual node, e.g. plugin-inbox's Drafts/Calendar view surface).
@@ -509,9 +545,11 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 8: Manual triage in the Inbox
 
 **Files:**
+
 - Modify: `src/containers/Inbox/Inbox.tsx` (add per-capture triage affordances + inline results), `src/translations.ts` (labels: `result-todo.label`, `result-question.label`, `connect.label`).
 
 **Interfaces:**
+
 - Consumes: `SensemakingOperation.CreateResult`, `SensemakingOperation.Connect` (Task 4); the `DerivedFrom` reverse-query for inline display.
 
 - [ ] **Step 1: Add the triage affordances.** On each capture card, a `+ result` control (choose to-do / question, enter a body) invokes `CreateResult`; a `connect to…` control (pick a Collection) invokes `Connect`. Use `useOperationInvoker` (as `ReadwiseContainer` does).
@@ -529,13 +567,16 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 9: Shrink the Readwise account view to connect/sync/status
 
 **Files:**
+
 - Modify: `packages/plugins/plugin-readwise/src/containers/ReadwiseContainer/ReadwiseContainer.tsx` (+ its test if any).
 
 **Interfaces:**
+
 - Produces: `ReadwiseContainer` renders only the connect (when unconnected) / sync / status affordances; it no longer renders the grouped highlight browse (the Inbox owns that now).
 
 - [ ] **Step 1: Remove the browse.** Delete the `buildSourceGroups`/`HighlightCard` rendering path from `ReadwiseContainer`; keep the `ConnectorAuth` empty state, the Sync affordance, and add a compact status line (connected / last-sync / highlight count) plus a pointer to the Inbox (`t('open-inbox.label')`). Remove now-unused imports (`HighlightCard`, `buildSourceGroups`) and any code they solely supported.
-  > `buildSourceGroups`/`HighlightCard` may still be referenced by the stashed visual-polish work and by the Inbox's fan-out (via the surface, not import). Keep `HighlightCard` + its `CardContent` surface registration in plugin-readwise (the Inbox renders through it); only remove `ReadwiseContainer`'s *direct* use.
+
+  > `buildSourceGroups`/`HighlightCard` may still be referenced by the stashed visual-polish work and by the Inbox's fan-out (via the surface, not import). Keep `HighlightCard` + its `CardContent` surface registration in plugin-readwise (the Inbox renders through it); only remove `ReadwiseContainer`'s _direct_ use.
 
 - [ ] **Step 2: Build + lint** both plugins. 0 / 0.
 
@@ -548,6 +589,7 @@ export const make = (props: Relation.MakeProps<typeof ConnectedTo>) => Relation.
 ## Task 10: Whole-flow acceptance + PLUGIN.mdl
 
 **Files:**
+
 - Create: `packages/plugins/plugin-sensemaking/PLUGIN.mdl` (spec doc: types, the Inbox/triage components, the acceptance scenarios from the design §9) + wire `addPluginAssetModule` (mirror plugin-readwise). Optional but matches the repo convention that a plugin ships its spec.
 
 **Interfaces:** none new — this task verifies the increment end-to-end and documents it.

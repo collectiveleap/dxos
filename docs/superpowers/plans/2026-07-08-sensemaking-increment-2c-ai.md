@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - **Scope:** only `packages/plugins/plugin-sensemaking/` (+ its `package.json`/`moon.yml`). **No edits to `plugin-assistant` or `@dxos/types`.**
-- **Reuse, don't rebuild:** the triage skill's tools are the *existing* `CreateResult`/`Connect` operations — their handlers are already wired via `addOperationHandlerModule`; the skill needs **no** handler wiring of its own. Registry publication is automatic via `plugin-routine`'s `registry-sync` (no manual registry write, no composer-app change).
+- **Reuse, don't rebuild:** the triage skill's tools are the _existing_ `CreateResult`/`Connect` operations — their handlers are already wired via `addOperationHandlerModule`; the skill needs **no** handler wiring of its own. Registry publication is automatic via `plugin-routine`'s `registry-sync` (no manual registry write, no composer-app change).
 - **Cycle rule:** `Capture.ts` must reference the skill key from a `src/skills/keys.ts` sidecar, **never** import the skill module (skill → operations → `Capture` would cycle).
 - **`RunPromptInNewChat` `objects` are unwrapped** `Obj.Unknown` (pass the object, not a `Ref` — the handler wraps them).
 - **No casts** (`as any`/`as T`/`as unknown as T`/`!`; `as const` ok; grep false-positives on `import * as X`). **ECHO mutation via `Obj.update`.**
@@ -38,10 +38,12 @@
 ## Task 1: The `SensemakingTriage` Skill (define + register)
 
 **Files:**
+
 - Create: `src/skills/keys.ts`, `src/skills/sensemaking-skill.ts`, `src/skills/index.ts`, `src/capabilities/skill-definition.ts`, `src/skills/sensemaking-skill.test.ts`
 - Modify: `src/capabilities/index.ts`, `src/SensemakingPlugin.tsx`
 
 **Interfaces:**
+
 - Produces: `SENSEMAKING_SKILL_KEY = 'org.dxos.skill.sensemaking'`; a default-exported `Skill.Definition` `{ key, make }` whose `make()` yields a `Skill` with tools `[CreateResult, Connect]`.
 
 - [ ] **Step 1: Write the failing test**
@@ -154,11 +156,13 @@ export default Capability.makeModule(
 ```
 
 In `src/capabilities/index.ts` add:
+
 ```typescript
 export const SkillDefinition = Capability.lazy('SkillDefinition', () => import('./skill-definition'));
 ```
 
 In `src/SensemakingPlugin.tsx`: import `SkillDefinition` from `#capabilities` (extend the existing destructure) and add to the `.pipe(...)`:
+
 ```typescript
   AppPlugin.addSkillDefinitionModule({ activate: SkillDefinition }),
 ```
@@ -180,10 +184,12 @@ git commit -m "feat(plugin-sensemaking): SensemakingTriage skill exposing Create
 ## Task 2: Annotate `Capture` with `SkillsAnnotation`
 
 **Files:**
+
 - Modify: `src/types/Capture.ts`
 - Test: `src/types/Capture.test.ts`
 
 **Interfaces:**
+
 - Consumes: `SENSEMAKING_SKILL_KEY` (from `../skills/keys`).
 - Behavior: opening a `Capture`'s ✦ companion auto-binds the triage skill (`plugin-assistant`'s `ChatCompanion` reads this annotation).
 
@@ -212,6 +218,7 @@ Expected: FAIL — annotation absent.
 - [ ] **Step 3: Add the annotation**
 
 In `src/types/Capture.ts`, import and extend the `.pipe(...)`:
+
 ```typescript
 import { AppAnnotation } from '@dxos/app-toolkit';
 import { SENSEMAKING_SKILL_KEY } from '../skills/keys';
@@ -233,9 +240,11 @@ git commit -m "feat(plugin-sensemaking): annotate Capture so its companion auto-
 ## Task 3: `✦ AI triage` button in the Inbox
 
 **Files:**
+
 - Modify: `package.json` (+`@dxos/plugin-routine`), `src/containers/Inbox/CaptureRow.tsx`, `src/translations.ts`
 
 **Interfaces:**
+
 - Consumes: `RoutineOperation.RunPromptInNewChat` (`@dxos/plugin-routine`), `SENSEMAKING_SKILL_KEY`.
 
 - [ ] **Step 1: Add the dependency**
@@ -263,6 +272,7 @@ const aiTriage = useCallback(async () => {
   );
 }, [capture, invokePromise, space]);
 ```
+
 Render a control in the capture's foot row beside `+ result` / `Dismiss` (reuse the same `Button` styling as `+ result`): label `inbox.ai-triage.label`, icon `ph--sparkle--regular`, `onClick={aiTriage}`.
 
 - [ ] **Step 3: Translations** — add `'inbox.ai-triage.label': '✦ AI triage'` (match existing key style in `translations.ts`).
@@ -281,15 +291,18 @@ git commit -m "feat(plugin-sensemaking): ✦ AI triage button opens a skill-seed
 ## Task 4: `✦ Work with AI` action on Pipeline tasks
 
 **Files:**
+
 - Modify: `src/capabilities/app-graph-builder.ts`, `src/translations.ts`
 
 **Interfaces:**
+
 - Consumes: `RoutineOperation.RunPromptInNewChat`, `DerivedFrom` (task→capture), `Task` (`@dxos/types`).
 - Behavior: a `✦ Work with AI` action appears on a Task plank **iff** the task has a `DerivedFrom` edge to a Capture; invoking it opens a chat seeded with `[task, capture, referent]`.
 
 - [ ] **Step 1: Add the extension** (mirror `plugin-trello`'s action extension shape)
 
 Add a third `GraphBuilder.createExtension` (contributed alongside the existing Inbox + Pipeline extensions):
+
 ```typescript
 import { Filter, Obj, Query, Ref, Relation } from '@dxos/echo';
 import { Task } from '@dxos/types';
@@ -297,44 +310,46 @@ import { RoutineOperation } from '@dxos/plugin-routine';
 import { Operation } from '@dxos/compute';
 import { DerivedFrom } from '#types';
 
-const workWithAi = yield* GraphBuilder.createExtension({
-  id: 'sensemakingWorkWithAi',
-  match: (node) => (Obj.instanceOf(Task.Task, node.data) ? Option.some(node.data) : Option.none()),
-  actions: (task, get) => {
-    const db = Obj.getDatabase(task);
-    if (!db) {
-      return Effect.succeed([]);
-    }
-    const relations = get(db.query(Query.select(Filter.id(task.id)).sourceOf(DerivedFrom.DerivedFrom)).atom);
-    const relation = relations[0];
-    if (!relation) {
-      return Effect.succeed([]); // not a capture-derived task
-    }
-    const capture = Relation.getTarget(relation);
-    const referent = capture.referent?.target;
-    return Effect.succeed([
-      {
-        id: 'sensemakingWorkWithAi',
-        data: () =>
-          Operation.invoke(
-            RoutineOperation.RunPromptInNewChat,
-            {
-              db,
-              objects: referent ? [task, capture, referent] : [task, capture],
-              instructions:
-                'Help me work this task. Its source capture and the thing it refers to are in context — use them. Ask what I want (draft, answer, outline) if unclear.',
-            },
-            { spaceId: db.spaceId },
-          ),
-        properties: {
-          label: ['pipeline.work-with-ai.label', { ns: meta.profile.key }],
-          icon: 'ph--sparkle--regular',
-          disposition: 'list-item',
+const workWithAi =
+  yield *
+  GraphBuilder.createExtension({
+    id: 'sensemakingWorkWithAi',
+    match: (node) => (Obj.instanceOf(Task.Task, node.data) ? Option.some(node.data) : Option.none()),
+    actions: (task, get) => {
+      const db = Obj.getDatabase(task);
+      if (!db) {
+        return Effect.succeed([]);
+      }
+      const relations = get(db.query(Query.select(Filter.id(task.id)).sourceOf(DerivedFrom.DerivedFrom)).atom);
+      const relation = relations[0];
+      if (!relation) {
+        return Effect.succeed([]); // not a capture-derived task
+      }
+      const capture = Relation.getTarget(relation);
+      const referent = capture.referent?.target;
+      return Effect.succeed([
+        {
+          id: 'sensemakingWorkWithAi',
+          data: () =>
+            Operation.invoke(
+              RoutineOperation.RunPromptInNewChat,
+              {
+                db,
+                objects: referent ? [task, capture, referent] : [task, capture],
+                instructions:
+                  'Help me work this task. Its source capture and the thing it refers to are in context — use them. Ask what I want (draft, answer, outline) if unclear.',
+              },
+              { spaceId: db.spaceId },
+            ),
+          properties: {
+            label: ['pipeline.work-with-ai.label', { ns: meta.profile.key }],
+            icon: 'ph--sparkle--regular',
+            disposition: 'list-item',
+          },
         },
-      },
-    ]);
-  },
-});
+      ]);
+    },
+  });
 // contribute [extension, pipeline, workWithAi]
 ```
 
@@ -356,10 +371,12 @@ git commit -m "feat(plugin-sensemaking): ✦ Work with AI action seeds a task's 
 ## Task 5: Tier-B memoized skill test (credential-gated, non-blocking)
 
 **Files:**
+
 - Modify: `package.json` (dev `@dxos/functions-runtime`, `@dxos/keys`, `@dxos/assistant-toolkit`), `moon.yml` (add `memoized-llm` tag)
 - Create: `src/skills/triage-skill.node.test.ts` (+ `triage-skill.node.conversations.json` fixture, recorded)
 
 **Interfaces:**
+
 - Consumes: `AssistantTestLayer`, `AgentService` (`@dxos/functions-runtime[/testing]`), `SensemakingSkill`, `DatabaseSkill` (`@dxos/assistant-toolkit`).
 
 - [ ] **Step 1: Add dev deps + moon tag**
@@ -405,7 +422,9 @@ describe('Sensemaking triage skill', () => {
         );
         yield* Database.flush();
         const agent = yield* AgentService.createSession({ skills: [SensemakingSkill.make(), DatabaseSkill.make()] });
-        yield* agent.submitPrompt(`Triage this capture and, if actionable, create a to-do. Capture: ${Ref.make(capture).dxn.toString()}. Yes, create it.`);
+        yield* agent.submitPrompt(
+          `Triage this capture and, if actionable, create a to-do. Capture: ${Ref.make(capture).dxn.toString()}. Yes, create it.`,
+        );
         yield* agent.waitForCompletion();
         const relations = yield* Database.query(Filter.type(DerivedFrom.DerivedFrom)).run;
         expect(relations).toHaveLength(1);
@@ -423,15 +442,18 @@ describe('Sensemaking triage skill', () => {
 - [ ] **Step 3: Record the fixture (CREDENTIAL-GATED — human/env step)**
 
 Run:
+
 ```bash
 eval "$(pnpm -ws 1p-credentials)"
 ALLOW_LLM_GENERATION=1 moon run plugin-sensemaking:test -- src/skills/triage-skill.node.test.ts
 ```
+
 This records `src/skills/triage-skill.node.conversations.json`. **If credentials are unavailable, stop here and report:** commit the test + deps + moon tag, leave the fixture unrecorded, and flag that the Tier-B test is pending a fixture (it will "No memoized conversation found" until recorded — mark `it.skip` if it would otherwise red CI). Do NOT block the increment on this.
 
 - [ ] **Step 4: Verify + commit**
 
 Run `moon run plugin-sensemaking:test` (Tier-A stays green; Tier-B green if fixture recorded, else skipped). Commit the test, deps, moon tag, and the fixture if recorded:
+
 ```bash
 git add packages/plugins/plugin-sensemaking
 git commit -m "test(plugin-sensemaking): memoized triage-skill conversation (propose→create)"
@@ -442,6 +464,7 @@ git commit -m "test(plugin-sensemaking): memoized triage-skill conversation (pro
 ## Task 6: PLUGIN.mdl + translations + whole-flow check
 
 **Files:**
+
 - Modify: `packages/plugins/plugin-sensemaking/PLUGIN.mdl`, `src/translations.ts`
 
 - [ ] **Step 1: PLUGIN.mdl** — add `req`/`test` entries (given/when/then, user-behavior altitude) for: AI triage proposes and, on approval, creates results (same outcome as manual); triage is conversational; the `✦ AI triage` control sits on the capture row; `✦ Work with AI` is available on a capture-derived Pipeline task and opens a chat aware of the source; and note the **learning loop is deferred** and **cluster-mates are not bound** (only the direct source Capture + referent). Follow the existing entry style.
@@ -462,6 +485,7 @@ git commit -m "docs(plugin-sensemaking): PLUGIN.mdl for Increment 2c (AI triage 
 ## Self-Review
 
 **Spec coverage (§ → task):**
+
 - §2/§5 triage declarative (skill + annotation + `✦ AI triage`) → T1 + T2 + T3. Work imperative (`✦ Work with AI` seed) → T4.
 - §4 data model: `SensemakingTriage` skill (tools CreateResult/Connect) → T1; `SkillsAnnotation` on Capture → T2; `DerivedFrom` unchanged (queried, not modified) → T4; `Task` untouched; no work skill → (correctly absent).
 - §3 constraints honored: skill tools = existing ops (no handler rewire, T1); annotation only on Capture (T2); both buttons via `RunPromptInNewChat` (T3/T4); no `plugin-assistant`/`@dxos/types` edits.
@@ -469,7 +493,8 @@ git commit -m "docs(plugin-sensemaking): PLUGIN.mdl for Increment 2c (AI triage 
 - §9 acceptance → T5 (behavioral) + T6 (PLUGIN.mdl) + the consolidated in-app pass.
 
 **Deviations to flag:**
-- **Triage has two entry points, not one:** the `SkillsAnnotation` (T2) makes the *ambient* companion triage-capable, while the `✦ AI triage` button (T3) opens a *fresh* `RunPromptInNewChat` chat with the skill explicitly bound + a proposal prompt. Complementary (freeform tab vs guided proposal), but worth confirming with the human that two surfaces is acceptable vs. seeding the ambient companion directly (which would need `plugin-assistant` internals — out of scope).
+
+- **Triage has two entry points, not one:** the `SkillsAnnotation` (T2) makes the _ambient_ companion triage-capable, while the `✦ AI triage` button (T3) opens a _fresh_ `RunPromptInNewChat` chat with the skill explicitly bound + a proposal prompt. Complementary (freeform tab vs guided proposal), but worth confirming with the human that two surfaces is acceptable vs. seeding the ambient companion directly (which would need `plugin-assistant` internals — out of scope).
 - **Tier-B test is credential-gated** (T5) — the one non-autonomous step; non-blocking by design.
 
 **Placeholder scan:** none — every code step carries real code; instructions/prompts are final copy; the two `Plan-time note`s are bounded checks with in-line fallbacks.
@@ -503,7 +528,7 @@ git commit -m "docs(plugin-sensemaking): PLUGIN.mdl for Increment 2c (AI triage 
   2. Seed the proposal prompt keyed by the **capture's plank path** (its companion `attendableId`): `yield* Capabilities.updateAtomValue(AssistantCapabilities.State, (s) => ({ ...s, pendingPrompts: { ...s.pendingPrompts, [getCapturePath(db.spaceId, capture.id)]: '<the proposal prompt from Task 3>' } }))`.
   3. `yield* Operation.invoke(LayoutOperation.Open, { subject: [getCapturePath(db.spaceId, capture.id)] })` — capture becomes the primary plank.
   4. `yield* Operation.invoke(LayoutOperation.UpdateCompanion, { subject: linkedSegment(ASSISTANT_COMPANION_VARIANT) })` — opens the assistant companion beside it.
-  The triage skill auto-binds via `Capture`'s `SkillsAnnotation` (no explicit skill bind needed); `ChatArticle` consumes the pending prompt (now keyed correctly) and auto-sends the proposal.
+     The triage skill auto-binds via `Capture`'s `SkillsAnnotation` (no explicit skill bind needed); `ChatArticle` consumes the pending prompt (now keyed correctly) and auto-sends the proposal.
 - [ ] **Rewire the button:** `CaptureRow.tsx`'s `aiTriage` invokes `SensemakingOperation.OpenAiTriage` `{ capture: Ref.make(capture) }` instead of `RunPromptInNewChat`. Drop the now-unused `RoutineOperation`/`SENSEMAKING_SKILL_KEY` imports there if they become unused (skill binds via annotation now).
 - [ ] **Verify in-app (the whole point):** click `✦ AI triage` → the capture opens as a plank on the left, the triage chat opens as a companion on the right, and the proposal auto-appears — the capture stays visible. Screenshot for the user.
 - [ ] Commit: `feat(plugin-sensemaking): ✦ AI triage opens the capture beside a seeded triage companion`.

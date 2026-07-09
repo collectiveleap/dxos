@@ -42,10 +42,12 @@
 ## Task 1: `Capture` gains `triagedAt` (dismiss foundation)
 
 **Files:**
+
 - Modify: `src/types/Capture.ts`
 - Test: `src/types/Capture.test.ts` (create if absent)
 
 **Interfaces:**
+
 - Produces: `Capture.Capture` with optional `triagedAt: string` (ISO 8601). Unset ⇒ the capture is in the Inbox.
 
 - [ ] **Step 1: Write the failing test**
@@ -58,7 +60,10 @@ import * as Capture from './Capture';
 
 describe('Capture', () => {
   test('is un-triaged (in the Inbox) by default and can be marked triaged', ({ expect }) => {
-    const capture = Capture.make({ source: Ref.make(Capture.make({ source: Ref.make({} as any), flaggedAt: 'x' })), flaggedAt: '2026-07-07T00:00:00Z' });
+    const capture = Capture.make({
+      source: Ref.make(Capture.make({ source: Ref.make({} as any), flaggedAt: 'x' })),
+      flaggedAt: '2026-07-07T00:00:00Z',
+    });
     expect(capture.triagedAt).toBeUndefined();
     capture.triagedAt = '2026-07-07T01:00:00Z';
     expect(capture.triagedAt).toEqual('2026-07-07T01:00:00Z');
@@ -99,12 +104,14 @@ git commit -m "feat(plugin-sensemaking): add triagedAt to Capture for the dismis
 ## Task 2: Retire `Result`; triage mints a `Task`; `DerivedFrom` carries `kind`
 
 **Files:**
+
 - Modify: `packages/plugins/plugin-sensemaking/package.json` (add `@dxos/types`, `@dxos/plugin-kanban`)
 - Delete: `src/types/Result.ts`, `src/types/Result.test.ts`
 - Modify: `src/types/DerivedFrom.ts`, `src/types/index.ts`, `src/types/SensemakingOperation.ts`, `src/operations/triage.ts`, `src/operations/index.ts`, `src/SensemakingPlugin.tsx`, `src/translations.ts`
 - Test: `src/operations/triage.test.ts`
 
 **Interfaces:**
+
 - Consumes: `@dxos/types` `Task.make({ title, status })` (status `'todo'`).
 - Produces:
   - `DerivedFrom.Kind = Schema.Literal('todo', 'question')` (moved off the retired `Result`).
@@ -216,8 +223,8 @@ import { Task } from '@dxos/types';
 
 ```typescript
 // src/operations/index.ts — CreateResultHandler tail
-      const { task } = createResult(db, capture, input.kind, input.body);
-      return { task: Ref.make(task) };
+const { task } = createResult(db, capture, input.kind, input.body);
+return { task: Ref.make(task) };
 ```
 
 ```typescript
@@ -247,10 +254,12 @@ git commit -m "feat(plugin-sensemaking): triage mints space-wide Tasks; retire R
 ## Task 3: Pipeline board — find-or-create + append on triage
 
 **Files:**
+
 - Create: `src/operations/pipeline.ts`, `src/operations/pipeline.test.ts`
 - Modify: `src/operations/index.ts` (handler appends), `src/constants.ts`
 
 **Interfaces:**
+
 - Consumes: `Kanban.makeItems`, `Kanban.isKanbanItems` from `@dxos/plugin-kanban`.
 - Produces:
   - `findOrCreatePipeline(db): Kanban.Kanban` — the single items-variant board (`pivotField: 'status'`), deduped by the `SENSEMAKING_PIPELINE` foreign key.
@@ -353,9 +362,9 @@ export const appendToPipeline = (db: Database.Database, task: Task.Task): void =
 
 ```typescript
 // src/operations/index.ts — CreateResultHandler, after createResult
-      const { task } = createResult(db, capture, input.kind, input.body);
-      appendToPipeline(db, task);
-      return { task: Ref.make(task) };
+const { task } = createResult(db, capture, input.kind, input.body);
+appendToPipeline(db, task);
+return { task: Ref.make(task) };
 ```
 
 - [ ] **Step 6: Run tests to verify pass**
@@ -375,10 +384,12 @@ git commit -m "feat(plugin-sensemaking): triage appends Tasks to a reused items-
 ## Task 4: Dismiss / restore lifecycle
 
 **Files:**
+
 - Modify: `src/types/SensemakingOperation.ts`, `src/operations/triage.ts` (or `src/operations/lifecycle.ts`), `src/operations/index.ts`
 - Test: `src/operations/triage.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `dismiss(db, capture, at: string): void` — sets `capture.triagedAt = at`.
   - `restore(db, capture): void` — clears `capture.triagedAt`.
@@ -449,9 +460,11 @@ git commit -m "feat(plugin-sensemaking): dismiss/restore operations for the Inbo
 ## Task 5: Inbox UI — render Tasks, dismiss control, show-dismissed
 
 **Files:**
+
 - Modify: `src/containers/Inbox/Inbox.tsx`, `src/containers/Inbox/CaptureRow.tsx`, `src/translations.ts`
 
 **Interfaces:**
+
 - Consumes: `DismissCapture` / `RestoreCapture` ops; the `DerivedFrom` relation query.
 - Behavior: default Inbox query excludes dismissed captures; a "show dismissed" toggle includes them with a restore control; each capture's results box lists its Tasks (title + `todo/question` icon from the relation) with a remove control; each capture has a dismiss control.
 
@@ -500,9 +513,11 @@ git commit -m "feat(plugin-sensemaking): Inbox renders Tasks and supports dismis
 ## Task 6: Pipeline nav node
 
 **Files:**
+
 - Modify: `src/capabilities/app-graph-builder.ts`, `src/translations.ts`
 
 **Interfaces:**
+
 - Produces: a nav node under the Workbench group whose `data` is the Pipeline `Kanban` object, so `plugin-kanban`'s surface renders the board. Gated on the board existing (≥1 triaged Task).
 
 - [ ] **Step 1: Write the failing test**
@@ -514,7 +529,9 @@ test('pipeline nav node appears once a task has been triaged', async ({ expect }
   try {
     // before: no pipeline board → connector yields []
     // after createResult(...) → findPipeline(db) returns a board → connector yields one node whose data is the board
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });
 ```
 
@@ -522,25 +539,29 @@ test('pipeline nav node appears once a task has been triaged', async ({ expect }
 
 ```typescript
 // src/capabilities/app-graph-builder.ts — second extension
-const pipeline = yield* GraphBuilder.createExtension({
-  id: 'sensemakingPipeline',
-  match: AppNodeMatcher.whenNavTreeGroup(Paths.GroupTypes.content),
-  connector: (space, get) => {
-    const boards = get(space.db.query(Filter.foreignKeys(Kanban.Kanban, [{ source: SENSEMAKING_PIPELINE, id: 'default' }])).atom);
-    const board = boards[0];
-    if (!board) {
-      return Effect.succeed([]);
-    }
-    return Effect.succeed([
-      Node.make({
-        id: 'pipeline',
-        type: PIPELINE_NODE_TYPE,
-        data: board, // the Kanban object → plugin-kanban surface renders it
-        properties: { label: ['pipeline.label', { ns: meta.profile.key }], icon: 'ph--kanban--regular', space },
-      }),
-    ]);
-  },
-});
+const pipeline =
+  yield *
+  GraphBuilder.createExtension({
+    id: 'sensemakingPipeline',
+    match: AppNodeMatcher.whenNavTreeGroup(Paths.GroupTypes.content),
+    connector: (space, get) => {
+      const boards = get(
+        space.db.query(Filter.foreignKeys(Kanban.Kanban, [{ source: SENSEMAKING_PIPELINE, id: 'default' }])).atom,
+      );
+      const board = boards[0];
+      if (!board) {
+        return Effect.succeed([]);
+      }
+      return Effect.succeed([
+        Node.make({
+          id: 'pipeline',
+          type: PIPELINE_NODE_TYPE,
+          data: board, // the Kanban object → plugin-kanban surface renders it
+          properties: { label: ['pipeline.label', { ns: meta.profile.key }], icon: 'ph--kanban--regular', space },
+        }),
+      ]);
+    },
+  });
 return Capability.contributes(AppCapabilities.AppGraphBuilder, [extension, pipeline]);
 ```
 
@@ -562,10 +583,12 @@ git commit -m "feat(plugin-sensemaking): Pipeline nav entry rendering the reused
 ## Task 7: AI — Degree 0 (confirm) + Degree 1 (seeded work-chat, spike-gated)
 
 **Files:**
+
 - Create: `src/capabilities/companion-context.ts` (only if the spike passes)
 - Modify: `package.json` (add `@dxos/assistant`, `@dxos/assistant-toolkit`, `@dxos/plugin-assistant` — only if the spike passes), `src/SensemakingPlugin.tsx`
 
 **Interfaces:**
+
 - Degree 0: no code — the ambient `✦` companion is auto-provisioned for any object ([app-graph-builder.ts:135](../../../packages/plugins/plugin-assistant/src/capabilities/app-graph-builder.ts)).
 - Degree 1: bind `{ source Capture, referent, cluster-mates }` to a Task's companion chat via `AiContext.Binder.bind({ objects })`, resolved from `Task → DerivedFrom → Capture → referent`.
 
@@ -608,6 +631,7 @@ git commit -m "feat(plugin-sensemaking): seed the Pipeline work-chat with captur
 ## Task 8: Whole-flow acceptance + `PLUGIN.mdl`
 
 **Files:**
+
 - Create: `src/SensemakingPlugin.test.ts` cases (extend the existing suite)
 - Modify: `packages/plugins/plugin-sensemaking/PLUGIN.mdl`, `src/translations.ts`
 
@@ -634,6 +658,7 @@ git commit -m "test(plugin-sensemaking): whole-flow acceptance for Increment 2b;
 ## Self-Review
 
 **Spec coverage (§ → task):**
+
 - §4 Capture `triagedAt` → T1. `Result` retired / Task / `DerivedFrom.kind` → T2. Pipeline board (items-variant, append) → T3.
 - §5 lifecycle (dismiss/restore, reversible, results outlive, dismiss-untriaged) → T4 + T5 + T8.
 - §6 Inbox renders Tasks + dismiss → T5; Pipeline surface → T6; AI Degrees 0–1 → T7.
@@ -642,6 +667,7 @@ git commit -m "test(plugin-sensemaking): whole-flow acceptance for Increment 2b;
 - §10 acceptance → T8 (+ per-behavior tests in T3–T5).
 
 **Deviations from the spec (flag for approval):**
+
 - **R1 — custom Pipeline card deferred.** `plugin-preview` already renders a `CardContent` card for `Task` ([react-surface.tsx:64](../../../packages/plugins/plugin-preview/src/capabilities/react-surface.tsx)); a competing sensemaking renderer is load-order-fragile. 2b uses the default Task card; the kind-icon + `↳ from` provenance card moves to the backlog. The capture→task link stays visible in the Inbox results box (T5) and the `DerivedFrom` relation is intact for 2c. Affects spec §6 (Pipeline card) and the §10 "opening a card shows what it came from" criterion.
 - **R2 — Degree 1 is spike-gated** (T7): kept in 2b per decision D-1, but with an explicit STOP if the seam needs `plugin-assistant` edits, falling back to 2c (already the sanctioned fallback).
 
