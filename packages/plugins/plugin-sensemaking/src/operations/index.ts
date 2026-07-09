@@ -110,7 +110,7 @@ const OpenAiTriageHandler = SensemakingOperation.OpenAiTriage.pipe(
         return yield* Effect.fail(new DatabaseNotFoundError());
       }
       yield* Operation.invoke(AssistantOperation.EnsureCompanionChat, { db, companionTo: capture });
-      const captureNodeId = getCaptureNodeId(capture.id);
+      const captureNodeId = getCaptureNodeId(db.spaceId, capture.id);
       yield* Capabilities.updateAtomValue(AssistantCapabilities.State, (current) => ({
         ...current,
         pendingPrompts: { ...current.pendingPrompts, [captureNodeId]: AI_TRIAGE_PROPOSAL_PROMPT },

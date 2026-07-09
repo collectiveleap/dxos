@@ -14,10 +14,14 @@ const { getObjectPath } = Paths.createTypeSectionPaths(Capture.Capture, { groupI
 export const getCapturePath = (spaceId: string, captureId: string): string => getObjectPath(spaceId, captureId);
 
 /**
- * The Capture's actual graph-node id: its bare ECHO id qualified under the `inbox` node (captures are
- * registered as children of the Inbox node in `app-graph-builder`). `LayoutOperation.Open` resolves a
- * plank subject by exact graph-node id (`Graph.getNode`), so opening a capture uses THIS id — not
- * `getCapturePath` (a type-section path with no matching node) — and it doubles as the companion's
- * `attendableId` when seeding a pending prompt. Must match the Inbox node id + the capture children.
+ * The Capture's actual, fully-qualified graph-node id: space › content group › Inbox › capture —
+ * the chain `GraphBuilder` builds automatically from the `sensemakingInbox`/`sensemakingCaptures`
+ * connectors (children of the content nav-tree group). `LayoutOperation.Open` resolves a plank
+ * subject by walking this id's ancestor prefixes (`NotFound.expandPath`) and then an exact
+ * `Graph.getNode` lookup, so opening a capture MUST use this full id — not `getCapturePath` (a
+ * type-section path with no matching node → blank) nor a prefix-less `inbox/<id>` (→ Not Found).
+ * It doubles as the companion's `attendableId` when seeding a pending prompt. Kept in lock-step
+ * with the connector nesting in `app-graph-builder.ts` (verified by `open-capture.test.ts`).
  */
-export const getCaptureNodeId = (captureId: string): string => `inbox/${captureId}`;
+export const getCaptureNodeId = (spaceId: string, captureId: string): string =>
+  Paths.getSpacePath(spaceId, Paths.GroupSegments.content, 'inbox', captureId);
