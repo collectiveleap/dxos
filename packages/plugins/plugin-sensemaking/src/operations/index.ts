@@ -101,7 +101,7 @@ const RestoreCaptureHandler = SensemakingOperation.RestoreCapture.pipe(
  * `ChatArticle` picks it up once the companion chat mounts. The triage skill auto-binds via the
  * Capture's `SkillsAnnotation`.
  */
-const OpenAiTriageHandler = SensemakingOperation.OpenAiTriage.pipe(
+export const OpenAiTriageHandler = SensemakingOperation.OpenAiTriage.pipe(
   Operation.withHandler(
     Effect.fnUntraced(function* (input) {
       const capture = yield* Database.load(input.capture);
