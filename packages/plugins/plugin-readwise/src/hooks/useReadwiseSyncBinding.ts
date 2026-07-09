@@ -14,8 +14,7 @@ import { type Readwise } from '../types';
 export const selectBindingForTarget = (
   bindings: readonly SyncBinding.SyncBinding[],
   containerId: string,
-): SyncBinding.SyncBinding | undefined =>
-  bindings.find((binding) => Relation.getTarget(binding).id === containerId);
+): SyncBinding.SyncBinding | undefined => bindings.find((binding) => Relation.getTarget(binding).id === containerId);
 
 /** React hook: the `SyncBinding` bound to `container` in `db`, or undefined when not yet connected. */
 export const useReadwiseSyncBinding = (

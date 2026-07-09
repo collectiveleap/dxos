@@ -7,6 +7,7 @@ import React from 'react';
 import { Icon, useTranslation } from '@dxos/react-ui';
 
 import { meta } from '#meta';
+
 import { type Highlight } from '../../types';
 
 export type HighlightCardProps = {

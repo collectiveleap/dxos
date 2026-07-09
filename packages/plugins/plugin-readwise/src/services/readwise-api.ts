@@ -11,7 +11,6 @@ import { proxyFetchLegacy } from '@dxos/edge-client/cors-proxy';
 
 import { READWISE_API_BASE } from '../constants';
 import { ReadwiseError } from '../errors';
-
 import { ReadwiseCredentials } from './credentials';
 
 //
@@ -233,9 +232,10 @@ const buildExportUrl = (params: { updatedAfter?: string; pageCursor?: string }):
 };
 
 /** Fetches and decodes a single `export` page through the injected {@link Transport}. */
-const fetchExportPage = (
-  params: { updatedAfter?: string; pageCursor?: string },
-): Effect.Effect<Schema.Schema.Type<typeof ExportResponseSchema>, ReadwiseError, Transport | ReadwiseCredentials> =>
+const fetchExportPage = (params: {
+  updatedAfter?: string;
+  pageCursor?: string;
+}): Effect.Effect<Schema.Schema.Type<typeof ExportResponseSchema>, ReadwiseError, Transport | ReadwiseCredentials> =>
   Effect.gen(function* () {
     const transport = yield* Transport;
     const { token } = yield* ReadwiseCredentials;

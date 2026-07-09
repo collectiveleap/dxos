@@ -12,7 +12,6 @@ import { Connection } from '@dxos/plugin-connector';
 import { AccessToken } from '@dxos/types';
 
 import { READWISE_SOURCE } from '../constants';
-
 import { ReadwiseCredentials } from './credentials';
 
 describe('ReadwiseCredentials.fromConnection', () => {

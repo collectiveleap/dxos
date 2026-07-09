@@ -16,34 +16,34 @@ externalizes exactly this set (via `isSharedPackage`); anything not on the list 
 into the plugin's own `dist/index.mjs`.
 
 **By design, `DEFAULT_PACKAGES` excludes every `@dxos/plugin-*` package** — the file's own
-comment: *"Plugin packages (`@dxos/plugin-*`) are intentionally NOT listed: community plugins
+comment: _"Plugin packages (`@dxos/plugin-_`) are intentionally NOT listed: community plugins
 bundle their own copy of any plugin-subpath import, which is safe because those exports are
-limited to lightweight types/operation defs."* This audit checks whether that "safe because…"
+limited to lightweight types/operation defs."\* This audit checks whether that "safe because…"
 premise actually holds for this plugin's specific imports, not just assumes it.
 
-| Dependency | Host-provided? | Used in runtime src (not test)? | Verdict |
-|---|---|---|---|
-| `@dxos/app-framework` | Yes | Yes | Externalized — safe |
-| `@dxos/app-toolkit` | Yes | Yes | Externalized — safe |
-| `@dxos/compute` | Yes | — | Externalized — safe |
-| `@dxos/echo` | Yes | Yes | Externalized — safe |
-| `@dxos/echo-react` | Yes | — | Externalized — safe |
-| `@dxos/edge-client` | Yes | — | Externalized — safe |
-| `@dxos/errors` | Yes | — | Externalized — safe |
-| `@dxos/invariant` | Yes | — | Externalized — safe |
-| `@dxos/keys` | Yes | — | Externalized — safe |
-| `@dxos/log` | Yes | — | Externalized — safe |
-| `@dxos/react-client` | Yes | — | Externalized — safe |
-| `@dxos/react-ui-list` | Yes | — | Externalized — safe |
-| `@dxos/react-ui-menu` | Yes | — | Externalized — safe |
-| `@dxos/react-ui-mosaic` | Yes | — | Externalized — safe |
-| `@dxos/schema` | Yes | — | Externalized — safe |
-| `@dxos/types` | Yes | Yes | Externalized — safe |
-| `@dxos/util` | Yes | — | Externalized — safe |
-| `@dxos/plugin-bookmarks` | **No** | Yes — `Bookmark` (ECHO type), imported by `ReadwisePlugin.tsx`, `.node.ts`, `operations/capture.ts`, `operations/sync.ts` | Bundled duplicate — see risk analysis below. Safe. |
-| `@dxos/plugin-client` | **No** | No — only `ReadwisePlugin.test.ts` imports `ClientPlugin` | Not a runtime dependency; test only. Should move to `devDependencies` in the extracted repo (currently a `dependencies` entry despite being test-only). |
-| `@dxos/plugin-connector` | **No** | Yes — `Connection` and `SyncBinding` (ECHO relation), imported by `services/credentials.ts`, `hooks/useReadwiseSyncBinding.ts`, `types/ReadwiseOperation.ts`, `capabilities/connector.ts`, `operations/sync.ts` | Bundled duplicate — see risk analysis below. Safe. |
-| `@dxos/plugin-space` | **No** | Yes — `SpaceCapabilities`/`SpaceOperation`, imported by `capabilities/create-object.ts` (routes a newly-created `Readwise` container into the navtree) | Bundled duplicate — see risk analysis below. Safe. |
+| Dependency               | Host-provided? | Used in runtime src (not test)?                                                                                                                                                                                 | Verdict                                                                                                                                                 |
+| ------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@dxos/app-framework`    | Yes            | Yes                                                                                                                                                                                                             | Externalized — safe                                                                                                                                     |
+| `@dxos/app-toolkit`      | Yes            | Yes                                                                                                                                                                                                             | Externalized — safe                                                                                                                                     |
+| `@dxos/compute`          | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/echo`             | Yes            | Yes                                                                                                                                                                                                             | Externalized — safe                                                                                                                                     |
+| `@dxos/echo-react`       | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/edge-client`      | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/errors`           | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/invariant`        | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/keys`             | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/log`              | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/react-client`     | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/react-ui-list`    | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/react-ui-menu`    | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/react-ui-mosaic`  | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/schema`           | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/types`            | Yes            | Yes                                                                                                                                                                                                             | Externalized — safe                                                                                                                                     |
+| `@dxos/util`             | Yes            | —                                                                                                                                                                                                               | Externalized — safe                                                                                                                                     |
+| `@dxos/plugin-bookmarks` | **No**         | Yes — `Bookmark` (ECHO type), imported by `ReadwisePlugin.tsx`, `.node.ts`, `operations/capture.ts`, `operations/sync.ts`                                                                                       | Bundled duplicate — see risk analysis below. Safe.                                                                                                      |
+| `@dxos/plugin-client`    | **No**         | No — only `ReadwisePlugin.test.ts` imports `ClientPlugin`                                                                                                                                                       | Not a runtime dependency; test only. Should move to `devDependencies` in the extracted repo (currently a `dependencies` entry despite being test-only). |
+| `@dxos/plugin-connector` | **No**         | Yes — `Connection` and `SyncBinding` (ECHO relation), imported by `services/credentials.ts`, `hooks/useReadwiseSyncBinding.ts`, `types/ReadwiseOperation.ts`, `capabilities/connector.ts`, `operations/sync.ts` | Bundled duplicate — see risk analysis below. Safe.                                                                                                      |
+| `@dxos/plugin-space`     | **No**         | Yes — `SpaceCapabilities`/`SpaceOperation`, imported by `capabilities/create-object.ts` (routes a newly-created `Readwise` container into the navtree)                                                          | Bundled duplicate — see risk analysis below. Safe.                                                                                                      |
 
 ### Risk analysis: bundling a duplicate copy of an ECHO type
 
@@ -54,9 +54,9 @@ comparing **class identity** (unsafe to duplicate — the readwise bundle's copy
 (safe — any two classes declaring the same typename are treated as the same type).
 
 Verified in `@dxos/echo`'s own source: `isInstanceOf` in
-`packages/core/echo/echo/src/internal/Entity/type-uri.ts:52-58` documents *"Only typename is
+`packages/core/echo/echo/src/internal/Entity/type-uri.ts:52-58` documents _"Only typename is
 compared, the schema version is ignored… Object was created with a different schema (maybe
-dynamic) that has the same typename"* and its implementation (`type-uri.ts:82-93`) resolves
+dynamic) that has the same typename"_ and its implementation (`type-uri.ts:82-93`) resolves
 via `DXN.getName(parsed) === typename` — a **string** comparison, never a class/object
 identity check. `Filter.type()` (`packages/core/echo/echo/src/Filter.ts:143-146`) builds its
 query filter from the same string URI, not a schema reference. The same pattern holds outside
@@ -74,10 +74,10 @@ than the host's own `Bookmark` class, while `@dxos/echo`/`@dxos/app-framework`/`
 remain bare `import` statements resolved against the host's copies.
 
 **Caveat — a version-skew risk, not an identity risk.** `isInstanceOf` explicitly ignores the
-schema *version* segment of the typename DXN only when matching by typename string — but
+schema _version_ segment of the typename DXN only when matching by typename string — but
 `Bookmark`'s own declared DXN is `org.dxos.type.bookmark@0.1.0` and `SyncBinding`'s is
 `org.dxos.type.syncBinding@0.2.0`. If the extracted plugin pins an older/newer
-`@dxos/plugin-bookmarks`/`@dxos/plugin-connector` than what the host runs, and a *breaking*
+`@dxos/plugin-bookmarks`/`@dxos/plugin-connector` than what the host runs, and a _breaking_
 schema change lands under the same typename, the two copies' field shapes can diverge even
 though `isInstanceOf`/`Filter.type()` still consider them the same type. This is a version-
 compatibility contract to maintain (pin close to the host's SDK version, per Step 3 below),
@@ -107,7 +107,7 @@ Notes:
 
 - **Entry is `src/ReadwisePlugin.tsx`, not `src/plugin.ts`.** The in-monorepo `#plugin` entry
   (`src/plugin.ts`) wraps the real plugin definition in `Plugin.lazy(meta, () =>
-  import('#plugin'))` so `composer-app` can code-split it. An external bundle has no host-side
+import('#plugin'))` so `composer-app` can code-split it. An external bundle has no host-side
   chunk to lazy-load into — the host dynamic-imports the whole `index.mjs` as one unit — so
   the direct plugin definition (`ReadwisePlugin.tsx`, the browser/React variant) is the correct
   entry. `ReadwisePlugin.node.ts` (the headless CLI/agent variant, no React surfaces) is not
@@ -267,14 +267,16 @@ compatibility.
    PDS, anchored by a `sha256-` hash of the manifest. Composer's registry UI picks up the new
    release from there — no GitHub release or `community-plugins.json` PR needed (that flow,
    documented in `tools/composer-plugin-dev/skills/composer-plugin-dev/references/
-   publishing.md`, describes an older/parallel GitHub-releases-based registry and is now
+publishing.md`, describes an older/parallel GitHub-releases-based registry and is now
    superseded by the ATProto-based `dx registry publish` path for this SDK version).
 
 ## 5. `dx.config.ts` — publish block
 
 ```ts
 export default Config2.make({
-  plugin: { /* … unchanged … */ },
+  plugin: {
+    /* … unchanged … */
+  },
   publish: {
     buildCommand: 'vite build',
     outputDirectory: 'dist',

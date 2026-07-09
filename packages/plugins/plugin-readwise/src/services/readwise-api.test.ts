@@ -9,7 +9,6 @@ import { describe, test } from 'vitest';
 import { EffectEx } from '@dxos/effect';
 
 import fixture from '../../test/fixtures/highlights.sample.json';
-
 import { ReadwiseCredentials } from './credentials';
 import { ReadwiseApi, ReadwiseApiLayer, Transport } from './readwise-api';
 

@@ -10,11 +10,10 @@ import { Capture } from '@dxos/plugin-sensemaking/types';
 
 import { CANONICAL_URL_SOURCE, READWISE_SOURCE } from '../constants';
 import { type Highlight, canonicalizeUrl } from '../services';
+import { TestLayer } from '../test/test-layer';
 import { Readwise } from '../types';
 import { Highlight as HighlightType } from '../types';
-
 import { captureHighlights } from './capture';
-import { TestLayer } from '../test/test-layer';
 
 // Two synthetic highlights sharing one source document, plus a second source.
 const wire = (over: Partial<Highlight>): Highlight => ({
@@ -201,16 +200,14 @@ describe('captureHighlights', () => {
       const container = db.add(Readwise.make({ name: 'Test' }));
 
       await run(
-        captureHighlights(
-          { db: space.db, container },
-          [wire({ readwiseId: 'rw-1', origin: 'https://readwise.io/reader/highlight/rw-1' })],
-        ),
+        captureHighlights({ db: space.db, container }, [
+          wire({ readwiseId: 'rw-1', origin: 'https://readwise.io/reader/highlight/rw-1' }),
+        ]),
       );
       await run(
-        captureHighlights(
-          { db: space.db, container },
-          [wire({ readwiseId: 'rw-1', origin: 'https://readwise.io/reader/highlight/rw-1-moved' })],
-        ),
+        captureHighlights({ db: space.db, container }, [
+          wire({ readwiseId: 'rw-1', origin: 'https://readwise.io/reader/highlight/rw-1-moved' }),
+        ]),
       );
 
       const stored = await db.query(Query.select(Filter.type(HighlightType.Highlight))).run();

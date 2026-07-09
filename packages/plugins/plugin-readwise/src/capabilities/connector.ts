@@ -7,9 +7,9 @@ import * as Effect from 'effect/Effect';
 import { Capability } from '@dxos/app-framework';
 import { Connector } from '@dxos/plugin-connector';
 
-import { readwiseCredentialForm } from './readwise-credential-form';
 import { READWISE_CONNECTOR_ID, READWISE_SOURCE } from '../constants';
 import { ReadwiseOperation } from '../types';
+import { readwiseCredentialForm } from './readwise-credential-form';
 
 /**
  * Contributes the Readwise `Connector` entry: a token credential form (no OAuth), a `materializeTarget`

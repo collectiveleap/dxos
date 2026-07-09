@@ -16,7 +16,6 @@ import { AccessToken, Cursor } from '@dxos/types';
 import { DEFAULT_SYNC_WINDOW_DAYS, READWISE_SOURCE } from '../constants';
 import { MockTransport } from '../test/test-layer';
 import { Highlight, Readwise } from '../types';
-
 import { firstSyncSince, makeHandler } from './sync';
 
 /**

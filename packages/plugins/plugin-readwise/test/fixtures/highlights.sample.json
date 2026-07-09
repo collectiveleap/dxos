@@ -8,9 +8,7 @@
     "cover_image_url": "https://example.com/covers/constraints.jpg",
     "unique_url": "https://read.readwise.io/read/01example0000000000000001",
     "summary": "An essay arguing that team throughput is governed by the slowest downstream process, not by individual output. Draws on the Theory of Constraints and applies it to modern engineering organizations.",
-    "book_tags": [
-      { "id": 90001, "name": "engineering" }
-    ],
+    "book_tags": [{ "id": 90001, "name": "engineering" }],
     "category": "articles",
     "document_note": null,
     "readwise_url": "https://readwise.io/bookreview/70000001",
@@ -60,9 +58,7 @@
         "external_id": "01example000000000000hl03",
         "url": "https://read.readwise.io/read/01example000000000000hl03",
         "book_id": 70000001,
-        "tags": [
-          { "id": 90050, "name": "metrics" }
-        ],
+        "tags": [{ "id": 90050, "name": "metrics" }],
         "readwise_url": "https://readwise.io/open/8000001003"
       }
     ]
@@ -76,9 +72,7 @@
     "cover_image_url": "https://example.com/covers/local-first.jpg",
     "unique_url": "https://read.readwise.io/read/01example0000000000000002",
     "summary": "A survey of local-first principles: data ownership, offline-first sync, and conflict-free replication.",
-    "book_tags": [
-      { "id": 90002, "name": "local-first" }
-    ],
+    "book_tags": [{ "id": 90002, "name": "local-first" }],
     "category": "articles",
     "document_note": "Whole piece is relevant to the sync design — revisit when we scope replication. Does CRDT convergence hold under partial connectivity?",
     "readwise_url": "https://readwise.io/bookreview/70000002",
@@ -98,9 +92,7 @@
         "external_id": "01example000000000000hl04",
         "url": "https://read.readwise.io/read/01example000000000000hl04",
         "book_id": 70000002,
-        "tags": [
-          { "id": 90051, "name": "sync" }
-        ],
+        "tags": [{ "id": 90051, "name": "sync" }],
         "readwise_url": "https://readwise.io/open/8000002001"
       },
       {

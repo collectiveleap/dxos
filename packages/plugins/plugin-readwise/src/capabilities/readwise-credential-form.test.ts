@@ -7,9 +7,9 @@ import { describe, test } from 'vitest';
 
 import { Connection } from '@dxos/plugin-connector';
 
-import { readwiseCredentialForm } from './readwise-credential-form';
 import { READWISE_CONNECTOR_ID, READWISE_SOURCE } from '../constants';
 import { TestLayer } from '../test/test-layer';
+import { readwiseCredentialForm } from './readwise-credential-form';
 
 const connector = { id: READWISE_CONNECTOR_ID, source: READWISE_SOURCE, label: 'Readwise' } as const;
 

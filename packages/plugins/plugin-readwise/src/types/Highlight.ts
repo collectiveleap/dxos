@@ -31,10 +31,7 @@ export class Highlight extends Type.makeObject<Highlight>(DXN.make('org.dxos.typ
     source: Ref.Ref(Bookmark.Bookmark).pipe(FormInputAnnotation.set(false)),
     container: Ref.Ref(Readwise.Readwise).pipe(FormInputAnnotation.set(false)),
     origin: Schema.optional(Schema.String.pipe(FormInputAnnotation.set(false))),
-  }).pipe(
-    LabelAnnotation.set(['text']),
-    Annotation.IconAnnotation.set({ icon: 'ph--quotes--regular', hue: 'amber' }),
-  ),
+  }).pipe(LabelAnnotation.set(['text']), Annotation.IconAnnotation.set({ icon: 'ph--quotes--regular', hue: 'amber' })),
 ) {}
 
 /** Creates a Highlight object. */

@@ -11,6 +11,7 @@ import { useObject, useQuery } from '@dxos/react-client/echo';
 import { IconButton, Message, useTranslation } from '@dxos/react-ui';
 
 import { meta } from '#meta';
+
 import { READWISE_CONNECTOR_ID } from '../../constants';
 import { useReadwiseSyncBinding } from '../../hooks';
 import { Highlight, type Readwise, ReadwiseOperation } from '../../types';

@@ -10,6 +10,7 @@ import { Surface } from '@dxos/app-framework/ui';
 import { AppSurface } from '@dxos/app-toolkit/ui';
 
 import { HighlightCard, HighlightDetail, ReadwiseContainer } from '#containers';
+
 import { Highlight, Readwise } from '../types';
 
 export default Capability.makeModule(() =>
