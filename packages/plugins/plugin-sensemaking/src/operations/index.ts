@@ -12,7 +12,7 @@ import { ASSISTANT_COMPANION_VARIANT, AssistantCapabilities, AssistantOperation 
 import { linkedSegment } from '@dxos/react-ui-attention';
 
 import { DatabaseNotFoundError } from '../errors';
-import { getCapturePath } from '../paths';
+import { getCaptureNodeId } from '../paths';
 import { SensemakingOperation } from '../types';
 import { appendToPipeline } from './pipeline';
 import { connect, createResult, dismiss, restore } from './triage';
@@ -95,9 +95,11 @@ const RestoreCaptureHandler = SensemakingOperation.RestoreCapture.pipe(
 
 /**
  * Opens the capture as the primary plank and its triage chat as a side companion, seeded with the
- * proposal prompt. The prompt is keyed by the capture's plank path — a companion's `attendableId`
- * is its primary plank's path, not the chat's own path — so `ChatArticle` picks it up once the
- * companion chat mounts. The triage skill auto-binds via the Capture's `SkillsAnnotation`.
+ * proposal prompt. Uses the capture's graph-node id (its bare ECHO id qualified under the Inbox node)
+ * so `LayoutOperation.Open`'s exact `Graph.getNode` lookup resolves the plank. The prompt is keyed by
+ * that same id — a companion's `attendableId` is its primary plank's id, not the chat's own — so
+ * `ChatArticle` picks it up once the companion chat mounts. The triage skill auto-binds via the
+ * Capture's `SkillsAnnotation`.
  */
 const OpenAiTriageHandler = SensemakingOperation.OpenAiTriage.pipe(
   Operation.withHandler(
@@ -108,12 +110,12 @@ const OpenAiTriageHandler = SensemakingOperation.OpenAiTriage.pipe(
         return yield* Effect.fail(new DatabaseNotFoundError());
       }
       yield* Operation.invoke(AssistantOperation.EnsureCompanionChat, { db, companionTo: capture });
-      const capturePath = getCapturePath(db.spaceId, capture.id);
+      const captureNodeId = getCaptureNodeId(capture.id);
       yield* Capabilities.updateAtomValue(AssistantCapabilities.State, (current) => ({
         ...current,
-        pendingPrompts: { ...current.pendingPrompts, [capturePath]: AI_TRIAGE_PROPOSAL_PROMPT },
+        pendingPrompts: { ...current.pendingPrompts, [captureNodeId]: AI_TRIAGE_PROPOSAL_PROMPT },
       }));
-      yield* Operation.invoke(LayoutOperation.Open, { subject: [capturePath] });
+      yield* Operation.invoke(LayoutOperation.Open, { subject: [captureNodeId] });
       yield* Operation.invoke(LayoutOperation.UpdateCompanion, { subject: linkedSegment(ASSISTANT_COMPANION_VARIANT) });
       return {};
     }),
