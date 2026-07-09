@@ -7,14 +7,11 @@ import React, { useCallback, useState } from 'react';
 import { Surface, useOperationInvoker } from '@dxos/app-framework/ui';
 import { AppSurface } from '@dxos/app-toolkit/ui';
 import { Collection, Entity, Filter, Query, Ref, Relation } from '@dxos/echo';
-import { RoutineOperation } from '@dxos/plugin-routine';
 import { type Space, useQuery } from '@dxos/react-client/echo';
 import { Button, DropdownMenu, IconButton, Input, useTranslation } from '@dxos/react-ui';
 
 import { meta } from '#meta';
 import { Capture, DerivedFrom, SensemakingOperation } from '#types';
-
-import { SENSEMAKING_SKILL_KEY } from '../../skills/keys';
 
 export type CaptureRowProps = {
   readonly capture: Capture.Capture;
@@ -64,17 +61,12 @@ export const CaptureRow = ({ capture, space }: CaptureRowProps) => {
     [capture, invokePromise, space],
   );
 
-  // Opens an AI chat seeded with this capture and the triage skill, prompted to propose a split.
+  // Opens the capture as its own plank with a seeded triage companion chat, prompted to propose a
+  // split — the capture stays visible instead of navigating away to a standalone chat.
   const aiTriage = useCallback(async () => {
     await invokePromise(
-      RoutineOperation.RunPromptInNewChat,
-      {
-        db: space.db,
-        objects: [capture],
-        skills: [SENSEMAKING_SKILL_KEY],
-        instructions:
-          'Propose a triage of this capture into to-dos, questions, and connections. Show the split and ask me to approve or adjust before creating anything.',
-      },
+      SensemakingOperation.OpenAiTriage,
+      { capture: Ref.make(capture) },
       { spaceId: space.db?.spaceId },
     );
   }, [capture, invokePromise, space]);

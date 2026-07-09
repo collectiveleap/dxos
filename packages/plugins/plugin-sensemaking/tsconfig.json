@@ -65,6 +65,12 @@
       "path": "../../ui/react-ui"
     },
     {
+      "path": "../../ui/react-ui-attention"
+    },
+    {
+      "path": "../plugin-assistant"
+    },
+    {
       "path": "../plugin-attention"
     },
     {

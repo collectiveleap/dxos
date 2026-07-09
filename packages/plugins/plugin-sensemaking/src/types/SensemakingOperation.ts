@@ -6,6 +6,7 @@
 
 import * as Schema from 'effect/Schema';
 
+import { Capability } from '@dxos/app-framework';
 import { Operation } from '@dxos/compute';
 import { DXN, Obj, Ref } from '@dxos/echo';
 import { Task } from '@dxos/types';
@@ -82,6 +83,25 @@ export const RestoreCapture = Operation.make({
     description: 'Restore a dismissed capture to the Inbox.',
     icon: 'ph--arrow-counter-clockwise--regular',
   },
+  input: Schema.Struct({
+    capture: Ref.Ref(Capture.Capture),
+  }),
+  output: Schema.Struct({}),
+}).pipe(Operation.visible);
+
+/**
+ * Open a {@link Capture.Capture} as its own plank with a seeded triage chat as a side companion,
+ * so the capture stays visible while the assistant proposes a split (rather than navigating away
+ * to a standalone chat).
+ */
+export const OpenAiTriage = Operation.make({
+  meta: {
+    key: makeKey('openAiTriage'),
+    name: 'Open AI Triage',
+    description: 'Open a flagged capture beside a seeded triage companion chat.',
+    icon: 'ph--sparkle--regular',
+  },
+  services: [Capability.Service],
   input: Schema.Struct({
     capture: Ref.Ref(Capture.Capture),
   }),
