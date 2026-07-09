@@ -31,7 +31,12 @@
       record[prop] = prop.startsWith('--') ? style.getPropertyValue(prop).trim() : style.getPropertyValue(prop);
     }
     const box = element.getBoundingClientRect();
-    record.__box__ = { w: Math.round(box.width), h: Math.round(box.height), x: Math.round(box.left), y: Math.round(box.top) };
+    record.__box__ = {
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+      x: Math.round(box.left),
+      y: Math.round(box.top),
+    };
     out[region.name] = record;
   }
   return JSON.stringify(out, null, 2);
