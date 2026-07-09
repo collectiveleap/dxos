@@ -25,7 +25,6 @@ import {
   PIPELINE_NODE_TYPE,
   SENSEMAKING_PIPELINE,
 } from '../constants';
-import { getCapturePath } from '../paths';
 
 export default Capability.makeModule(
   Effect.fnUntraced(function* () {
@@ -81,8 +80,12 @@ export default Capability.makeModule(
 
     // One plank-navigable node per live (untriaged) capture, nested under the Inbox node so a
     // capture can be opened on its own (e.g. beside a seeded triage companion) without leaving the
-    // Inbox reachable via the nav tree. The node's own `id` is the capture's full qualified path (not
-    // a bare ECHO id) so `LayoutOperation.Open` can resolve it directly as a graph-registry lookup.
+    // Inbox reachable via the nav tree. The node's `id` is the capture's bare local ECHO id —
+    // `GraphBuilder` auto-qualifies it under the Inbox node's id, and `validateSegmentId`
+    // (packages/sdk/app-graph/src/util.ts) throws if a connector-produced id contains '/', so a
+    // fully-qualified path here would crash the connector. `getCapturePath` (used by
+    // `LayoutOperation.Open`) is resolved back to the capture by the `NavigationPathResolver`
+    // contributed below.
     const captures = yield* GraphBuilder.createExtension({
       id: 'sensemakingCaptures',
       match: NodeMatcher.whenNodeType(INBOX_NODE_TYPE),
@@ -101,7 +104,7 @@ export default Capability.makeModule(
               { ns: meta.profile.key },
             ];
             return Node.make({
-              id: getCapturePath(space.db.spaceId, capture.id),
+              id: capture.id,
               type: CAPTURE_NODE_TYPE,
               data: capture,
               properties: {
