@@ -46,8 +46,8 @@ describe('OpenAiTriageHandler', () => {
       // confined to this test stub, mirroring `plugin-trello`'s `stubOperationService`.
       const calls: Array<{ key: string; input: unknown }> = [];
       const recordingOps = Effect.provideService(Operation.Service, {
-        invoke: (op, input) => {
-          calls.push({ key: DXN.getName(op.meta.key), input });
+        invoke: (op, ...args) => {
+          calls.push({ key: DXN.getName(op.meta.key), input: args[0] });
           return Effect.succeed(undefined as never);
         },
         schedule: () => Effect.succeed(undefined),
@@ -56,7 +56,9 @@ describe('OpenAiTriageHandler', () => {
 
       // A Capability.Service exposing the AssistantCapabilities.State atom so `updateAtomValue` works.
       const registry = Registry.make();
-      const stateAtom = Atom.make({ currentChat: {}, pendingPrompts: {} }).pipe(Atom.keepAlive);
+      const stateAtom = Atom.make<AssistantCapabilities.AssistantState>({ currentChat: {}, pendingPrompts: {} }).pipe(
+        Atom.keepAlive,
+      );
       const manager = CapabilityManager.make({ registry });
       manager.contribute({ module: 'test', interface: Capabilities.AtomRegistry, implementation: registry });
       manager.contribute({ module: 'test', interface: AssistantCapabilities.State, implementation: stateAtom });

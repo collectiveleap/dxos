@@ -20,14 +20,13 @@ import { SensemakingPlugin } from '#plugin';
 import { Capture } from '#types';
 
 import { INBOX_NODE_TYPE } from '../constants';
-import { getCaptureNodeId, getCapturePath } from '../paths';
+import { getCaptureNodeId } from '../paths';
 
-// Guards the "✦ AI triage → Not Found / blank plank" bug deterministically (no live app).
+// Guards the "✦ AI triage → Not Found" bug deterministically (no live app).
 // `LayoutOperation.Open` renders a plank by looking the subject up as an exact graph-node id. A
 // capture node is registered at `root/<spaceId>/content/inbox/<captureId>` (the Inbox node — under
 // the space's content nav-tree group — with the capture as a bare-id child). So opening a capture
-// must use exactly that id: `getCaptureNodeId`. A prefix-less `inbox/<id>` → Not Found; the
-// type-section `getCapturePath` → blank (validates but has no graph node).
+// must use exactly that id: `getCaptureNodeId`. A prefix-less `inbox/<id>` never resolves → Not Found.
 describe('open a capture as a plank', () => {
   test('getCaptureNodeId equals the capture node the connector actually produces (space › content › inbox › capture)', async ({
     expect,
@@ -70,8 +69,7 @@ describe('open a capture as a plank', () => {
     expect(getCaptureNodeId(spaceId, capture.id)).toEqual(qualifyId(inboxNodeId, capture.id));
     expect(captureNode.data).toEqual(capture);
 
-    // Regression guards for the two earlier wrong ids: neither addresses the real node.
+    // Regression guard for the earlier wrong id: the prefix-less `inbox/<id>` does not address the node.
     expect(getCaptureNodeId(spaceId, capture.id)).not.toEqual(`inbox/${capture.id}`); // → Not Found
-    expect(getCaptureNodeId(spaceId, capture.id)).not.toEqual(getCapturePath(spaceId, capture.id)); // → blank
   });
 });

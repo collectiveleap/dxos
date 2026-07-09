@@ -83,9 +83,8 @@ export default Capability.makeModule(
     // Inbox reachable via the nav tree. The node's `id` is the capture's bare local ECHO id —
     // `GraphBuilder` auto-qualifies it under the Inbox node's id, and `validateSegmentId`
     // (packages/sdk/app-graph/src/util.ts) throws if a connector-produced id contains '/', so a
-    // fully-qualified path here would crash the connector. `getCapturePath` (used by
-    // `LayoutOperation.Open`) is resolved back to the capture by the `NavigationPathResolver`
-    // contributed below.
+    // fully-qualified path here would crash the connector. `LayoutOperation.Open` addresses this node
+    // by its resulting qualified id — see `getCaptureNodeId` in `../paths`.
     const captures = yield* GraphBuilder.createExtension({
       id: 'sensemakingCaptures',
       match: NodeMatcher.whenNodeType(INBOX_NODE_TYPE),
