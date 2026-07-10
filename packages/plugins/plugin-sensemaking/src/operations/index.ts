@@ -6,9 +6,11 @@ import * as Effect from 'effect/Effect';
 
 import { Capabilities } from '@dxos/app-framework';
 import { LayoutOperation } from '@dxos/app-toolkit';
+import { Chat } from '@dxos/assistant-toolkit';
 import { Operation, OperationHandlerSet } from '@dxos/compute';
 import { Database, Obj, Ref } from '@dxos/echo';
 import { ASSISTANT_COMPANION_VARIANT, AssistantCapabilities, AssistantOperation } from '@dxos/plugin-assistant';
+import { SpaceOperation } from '@dxos/plugin-space';
 import { linkedSegment } from '@dxos/react-ui-attention';
 
 import { DatabaseNotFoundError } from '../errors';
@@ -110,7 +112,28 @@ export const OpenAiTriageHandler: Operation.WithHandler<typeof SensemakingOperat
       if (!db) {
         return yield* Effect.fail(new DatabaseNotFoundError());
       }
-      yield* Operation.invoke(AssistantOperation.EnsureCompanionChat, { db, companionTo: capture });
+      const { chat, persisted } = yield* Operation.invoke(AssistantOperation.EnsureCompanionChat, {
+        db,
+        companionTo: capture,
+      });
+      // A companion chat is transient until its first message. The pending-prompt auto-fire in
+      // plugin-assistant's `ChatArticle` calls `processor.request` directly, so it bypasses the
+      // persist-and-flush a manual submit runs (`ChatCompanion.handleSubmit`); an unpersisted chat's
+      // conversation feed is then unresolvable and the request fails with `EntityNotFoundError`.
+      // Persist the chat (add + relate + select + flush) so its feed is durable before the prompt fires.
+      // TODO(dxos): Elevate this into the pending-prompt auto-fire in plugin-assistant so companion
+      // chats persist for every consumer, and drop this duplication of `ChatCompanion.handleSubmit`.
+      if (!persisted) {
+        yield* Operation.invoke(SpaceOperation.AddObject, { object: chat, target: db });
+        yield* Operation.invoke(SpaceOperation.AddRelation, {
+          db,
+          schema: Chat.CompanionTo,
+          source: chat,
+          target: capture,
+        });
+        yield* Operation.invoke(AssistantOperation.SetCurrentChat, { companionTo: capture, chat });
+        yield* Effect.promise(() => db.flush());
+      }
       const captureNodeId = getCaptureNodeId(db.spaceId, capture.id);
       yield* Capabilities.updateAtomValue(AssistantCapabilities.State, (current) => ({
         ...current,
